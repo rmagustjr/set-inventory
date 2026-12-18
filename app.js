@@ -2348,3 +2348,20 @@ attachAutocomplete($("removeTxPartner"), $("removeTxPartnerAcList"), getPartnerS
   await refreshAuth();
   await loadData();
 })();
+
+// Mobile: label table cells with their column header for card layout
+(function labelTableCells() {
+  function labelAll() {
+    document.querySelectorAll("table.data-table").forEach((table) => {
+      const heads = Array.from(table.querySelectorAll("thead th")).map((th) => th.textContent.trim());
+      table.querySelectorAll("tbody tr").forEach((tr) => {
+        Array.from(tr.children).forEach((td, i) => {
+          if (heads[i]) td.setAttribute("data-label", heads[i]);
+        });
+      });
+    });
+  }
+  const obs = new MutationObserver(() => { obs.disconnect(); labelAll(); obs.observe(document.body, { childList: true, subtree: true }); });
+  obs.observe(document.body, { childList: true, subtree: true });
+  labelAll();
+})();
