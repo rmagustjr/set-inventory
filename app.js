@@ -3,6 +3,25 @@ const SUPABASE_KEY = "sb_publishable_UCnW3AtfYYNe6tcLO8e1qw_MkriuN8X";
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+const PARTNER_PALETTE = [
+  { bg: "#dbeafe", fg: "#1e40af", border: "#93c5fd" },
+  { bg: "#dcfce7", fg: "#166534", border: "#86efac" },
+  { bg: "#fef3c7", fg: "#92400e", border: "#fcd34d" },
+  { bg: "#fce7f3", fg: "#9d174d", border: "#f9a8d4" },
+  { bg: "#ede9fe", fg: "#5b21b6", border: "#c4b5fd" },
+  { bg: "#ffedd5", fg: "#9a3412", border: "#fdba74" },
+  { bg: "#cffafe", fg: "#155e75", border: "#67e8f9" },
+  { bg: "#f3e8ff", fg: "#6b21a8", border: "#d8b4fe" },
+  { bg: "#ecfccb", fg: "#3f6212", border: "#bef264" },
+  { bg: "#ffe4e6", fg: "#9f1239", border: "#fda4af" },
+  { bg: "#e0e7ff", fg: "#3730a3", border: "#a5b4fc" },
+  { bg: "#ccfbf1", fg: "#115e59", border: "#5eead4" },
+  { bg: "#fef9c3", fg: "#854d0e", border: "#fde047" },
+  { bg: "#fae8ff", fg: "#86198f", border: "#f0abfc" },
+  { bg: "#e2e8f0", fg: "#334155", border: "#94a3b8" },
+  { bg: "#fee2e2", fg: "#991b1b", border: "#fca5a5" },
+];
+
 const state = {
   tab: "available",
   search: "",
@@ -10,12 +29,17 @@ const state = {
   rentals: [],
   removeSets: [],
   removeLogs: [],
+  partners: [],
+  mesItems: [],
   editors: [],
   selectedSetIds: new Set(),
   bulkSetIds: [],
   user: null,
   isEditor: false,
   isAdmin: false,
+  returnCalYear: new Date().getFullYear(),
+  returnCalMonth: new Date().getMonth(),
+  returnOutDate: "",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -44,6 +68,286 @@ function escapeHtml(s) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function getPartnerColor(name) {
+  const key = String(name || "").trim().toLowerCase();
+  if (!key || key === "-") return null;
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return PARTNER_PALETTE[(h >>> 0) % PARTNER_PALETTE.length];
+}
+
+function renderPartnerBadge(name) {
+  const clean = String(name || "").trim();
+  if (!clean || clean === "-") return "-";
+  const c = getPartnerColor(clean);
+  if (!c) return escapeHtml(clean);
+  const safeAttr = escapeHtml(clean).replace(/'/g, "&#39;");
+  return `<button type="button" class="partner-pill" style="background:${c.bg};color:${c.fg};border-color:${c.border}" onclick="filterByPartner('${safeAttr}')" title="이 거래처로 검색">${`<span class="partner-dot" style="background:${c.fg}"></span>`}${escapeHtml(clean)}</button>`;
+}
+
+window.filterByPartner = function (name) {
+  const next = state.search.trim() === name ? "" : name;
+  state.search = next;
+  $("searchInput").value = next;
+  render();
+};
+
+function formatUsageText(r) {
+  const items = Array.isArray(r.usage_items) ? r.usage_items : [];
+  if (items.length > 0) {
+    return items
+      .map((it) => {
+        const nm = it.name || it.code || "";
+        const sp = it.spec ? `(${it.spec})` : "";
+        const q = it.qty ? ` × ${it.qty}` : "";
+        return `${nm}${sp}${q}`;
+      })
+      .join(", ");
+  }
+  return r.usage_summary || "-";
+}
+
+async function fetchAllRows(table, orderCol) {
+  const pageSize = 1000;
+  let from = 0;
+  let all = [];
+  while (true) {
+    const { data, error } = await sb
+      .from(table)
+      .select("*")
+      .order(orderCol)
+      .range(from, from + pageSize - 1);
+    if (error) {
+      console.error(table, error);
+      break;
+    }
+    if (!data || data.length === 0) break;
+    all = all.concat(data);
+    if (data.length < pageSize) break;
+    from += pageSize;
+  }
+  return all;
+}
+
+// Reusable custom autocomplete
+function attachAutocomplete(inputEl, listEl, getSuggestions, onSelect) {
+  let activeIdx = -1;
+  let currentItems = [];
+
+  function hide() {
+    listEl.classList.add("hidden");
+    listEl.innerHTML = "";
+    activeIdx = -1;
+    currentItems = [];
+  }
+
+  function show() {
+    const q = inputEl.value.trim();
+    currentItems = getSuggestions(q);
+    if (!currentItems.length) {
+      hide();
+      return;
+    }
+    activeIdx = -1;
+    listEl.innerHTML = currentItems
+      .map(
+        (it, i) => `<div class="ac-item" data-idx="${i}">
+          <div class="ac-main">
+            <span class="ac-title">${escapeHtml(it.label)}</span>
+            ${it.sub ? `<span class="ac-sub">${escapeHtml(it.sub)}</span>` : ""}
+          </div>
+          ${it.tag ? `<span class="ac-tag">${escapeHtml(it.tag)}</span>` : ""}
+        </div>`
+      )
+      .join("");
+    listEl.classList.remove("hidden");
+  }
+
+  listEl.addEventListener("mousedown", (e) => {
+    const itemEl = e.target.closest(".ac-item");
+    if (!itemEl) return;
+    e.preventDefault();
+    const item = currentItems[Number(itemEl.dataset.idx)];
+    if (item) {
+      onSelect(item);
+      hide();
+    }
+  });
+
+  inputEl.addEventListener("input", show);
+  inputEl.addEventListener("focus", show);
+  inputEl.addEventListener("blur", () => setTimeout(hide, 120));
+  inputEl.addEventListener("keydown", (e) => {
+    if (listEl.classList.contains("hidden")) return;
+    const els = listEl.querySelectorAll(".ac-item");
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      activeIdx = Math.min(activeIdx + 1, els.length - 1);
+      els.forEach((el, i) => el.classList.toggle("active", i === activeIdx));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      activeIdx = Math.max(activeIdx - 1, 0);
+      els.forEach((el, i) => el.classList.toggle("active", i === activeIdx));
+    } else if (e.key === "Enter" && activeIdx >= 0) {
+      e.preventDefault();
+      const item = currentItems[activeIdx];
+      if (item) {
+        onSelect(item);
+        hide();
+      }
+    } else if (e.key === "Escape") {
+      hide();
+    }
+  });
+}
+
+function getPartnerSuggestions(q) {
+  const ql = q.toLowerCase();
+  const seen = new Set();
+  const out = [];
+
+  // Recent rental / remove partners first
+  const recentNames = [];
+  for (const r of state.rentals) {
+    if (r.partner_name) recentNames.push(r.partner_name.trim());
+  }
+  for (const l of state.removeLogs) {
+    if (l.partner_name) recentNames.push(l.partner_name.trim());
+  }
+  for (const name of recentNames) {
+    const k = name.toLowerCase();
+    if (seen.has(k)) continue;
+    if (!ql || k.includes(ql)) {
+      seen.add(k);
+      out.push({ value: name, label: name, sub: "최근 사용 거래처", tag: "최근" });
+      if (out.length >= 6 && !ql) break;
+    }
+  }
+
+  for (const p of state.partners) {
+    const k = p.name.trim().toLowerCase();
+    if (seen.has(k)) continue;
+    if (
+      !ql ||
+      k.includes(ql) ||
+      (p.code && p.code.toLowerCase().includes(ql)) ||
+      (p.biz_type && p.biz_type.toLowerCase().includes(ql))
+    ) {
+      seen.add(k);
+      out.push({
+        value: p.name,
+        label: p.name,
+        sub: `${p.code || ""}${p.biz_type ? " · " + p.biz_type : ""}`,
+        tag: "MES",
+      });
+      if (out.length >= 14) break;
+    }
+  }
+  return out;
+}
+
+function getSearchSuggestions(q) {
+  const ql = q.toLowerCase();
+  const out = [];
+  const seen = new Set();
+
+  // 1. Partners in rentals + MES partners
+  const partnerPool = new Set();
+  for (const r of state.rentals) if (r.partner_name) partnerPool.add(r.partner_name.trim());
+  for (const l of state.removeLogs) if (l.partner_name) partnerPool.add(l.partner_name.trim());
+  for (const name of partnerPool) {
+    if (!ql || name.toLowerCase().includes(ql)) {
+      const k = "p:" + name.toLowerCase();
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push({ value: name, label: name, sub: "수불 이력 거래처", tag: "거래처" });
+      }
+    }
+    if (out.length >= 5) break;
+  }
+
+  if (ql) {
+    for (const p of state.partners) {
+      if (p.name.toLowerCase().includes(ql)) {
+        const k = "p:" + p.name.toLowerCase();
+        if (!seen.has(k)) {
+          seen.add(k);
+          out.push({ value: p.name, label: p.name, sub: p.biz_type || p.code, tag: "MES거래처" });
+        }
+      }
+      if (out.length >= 9) break;
+    }
+  }
+
+  // 2. Sets
+  for (const s of state.sets) {
+    if (!ql || s.name.toLowerCase().includes(ql)) {
+      const k = "s:" + s.name.toLowerCase();
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push({ value: s.name, label: s.name, sub: s.note || "세트명", tag: "세트" });
+      }
+    }
+    if (out.length >= 12) break;
+  }
+
+  // 3. Used items / MES items (사용량 자동완성)
+  for (const r of state.rentals) {
+    const items = Array.isArray(r.usage_items) ? r.usage_items : [];
+    for (const it of items) {
+      const nm = (it.name || "").trim();
+      if (nm && (!ql || nm.toLowerCase().includes(ql) || (it.code || "").toLowerCase().includes(ql))) {
+        const k = "u:" + nm.toLowerCase();
+        if (!seen.has(k)) {
+          seen.add(k);
+          out.push({ value: nm, label: nm, sub: `${it.code || ""} ${it.spec || ""}`.trim(), tag: "사용량" });
+        }
+      }
+    }
+  }
+
+  if (ql) {
+    for (const it of state.mesItems) {
+      if (it.name.toLowerCase().includes(ql) || it.code.toLowerCase().includes(ql)) {
+        const k = "u:" + it.name.toLowerCase();
+        if (!seen.has(k)) {
+          seen.add(k);
+          out.push({ value: it.name, label: it.name, sub: `${it.code} · ${it.category}`, tag: "MES품목" });
+        }
+      }
+      if (out.length >= 16) break;
+    }
+  }
+
+  return out.slice(0, 15);
+}
+
+function getMesItemSuggestions(q) {
+  const ql = q.toLowerCase();
+  const out = [];
+  for (const it of state.mesItems) {
+    if (
+      !ql ||
+      it.name.toLowerCase().includes(ql) ||
+      it.code.toLowerCase().includes(ql) ||
+      (it.specs && it.specs.toLowerCase().includes(ql))
+    ) {
+      out.push({
+        value: it.name,
+        label: it.name,
+        sub: `${it.code}${it.specs ? " · " + it.specs.slice(0, 45) : ""}`,
+        tag: it.category || "품목",
+        raw: it,
+      });
+      if (out.length >= 15) break;
+    }
+  }
+  return out;
 }
 
 function updateToolbarVisibility() {
@@ -115,11 +419,13 @@ async function refreshAuth() {
 
 async function loadData() {
   $("loadingBar").classList.remove("hidden");
-  const [setsRes, rentalsRes, remRes, remLogRes] = await Promise.all([
+  const [setsRes, rentalsRes, remRes, remLogRes, partnersData, mesItemsData] = await Promise.all([
     sb.from("sets").select("*").order("sort_order").order("name"),
     sb.from("rentals").select("*").order("out_date", { ascending: true }),
     sb.from("remove_sets").select("*").order("sort_order").order("name"),
     sb.from("remove_set_logs").select("*").order("tx_date", { ascending: false }).order("created_at", { ascending: false }),
+    state.partners.length ? Promise.resolve(state.partners) : fetchAllRows("partners", "name"),
+    state.mesItems.length ? Promise.resolve(state.mesItems) : fetchAllRows("mes_items", "code"),
   ]);
 
   if (setsRes.error) console.error(setsRes.error);
@@ -131,19 +437,8 @@ async function loadData() {
   state.rentals = rentalsRes.data || [];
   state.removeSets = remRes.data || [];
   state.removeLogs = remLogRes.data || [];
-
-  // Auto-populate partner autocomplete datalist
-  const partners = new Set();
-  for (const r of state.rentals) {
-    if (r.partner_name) partners.add(r.partner_name.trim());
-  }
-  for (const l of state.removeLogs) {
-    if (l.partner_name) partners.add(l.partner_name.trim());
-  }
-  $("partnerDatalist").innerHTML = [...partners]
-    .sort((a, b) => a.localeCompare(b, "ko"))
-    .map((p) => `<option value="${escapeHtml(p)}"></option>`)
-    .join("");
+  state.partners = partnersData || [];
+  state.mesItems = mesItemsData || [];
 
   $("loadingBar").classList.add("hidden");
   render();
@@ -170,6 +465,7 @@ function getComputedViews() {
         ...r,
         setName: setMap.get(r.set_id)?.name || "(삭제된 세트)",
         days,
+        usageText: formatUsageText(r),
       };
     })
     .sort((a, b) => (b.in_date || "").localeCompare(a.in_date || "") || (b.out_date || "").localeCompare(a.out_date || ""));
@@ -189,7 +485,6 @@ function getComputedViews() {
       };
     });
 
-  // Clean up any stale selections that are no longer available
   const availIds = new Set(availableSets.map((s) => s.id));
   for (const id of [...state.selectedSetIds]) {
     if (!availIds.has(id)) state.selectedSetIds.delete(id);
@@ -265,7 +560,7 @@ function render() {
         <td>${idx + 1}</td>
         <td><strong>${escapeHtml(s.name)}</strong></td>
         <td><span class="badge badge-editor">대여가능</span></td>
-        <td>${escapeHtml(s.lastPartner)}</td>
+        <td>${renderPartnerBadge(s.lastPartner)}</td>
         <td>${escapeHtml(s.lastInDate)}</td>
         <td>${escapeHtml(s.note || "-")}</td>
         ${
@@ -298,17 +593,19 @@ function render() {
     tbody.innerHTML = rows
       .map((r, idx) => {
         const isOver = r.days >= 7;
-        return `<tr class="${isOver ? "row-overdue" : ""}">
+        const pc = getPartnerColor(r.partner_name);
+        const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
+        return `<tr class="has-partner-accent ${isOver ? "row-overdue" : ""}" ${accentStyle}>
           <td>${idx + 1}</td>
           <td><strong>${escapeHtml(r.setName)}</strong></td>
-          <td>${escapeHtml(r.partner_name)}</td>
+          <td>${renderPartnerBadge(r.partner_name)}</td>
           <td>${escapeHtml(formatOutDate(r))}</td>
           <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${r.days}일째</span></td>
           <td>${escapeHtml(r.memo || "-")}</td>
           ${
             state.isEditor
               ? `<td>
-                  <button class="btn btn-sm btn-outline" onclick="quickReturn('${r.id}')">반납</button>
+                  <button class="btn btn-sm btn-outline" onclick="openReturnModal('${r.id}')">반납</button>
                   <button class="btn btn-sm btn-ghost" onclick="openEditRental('${r.id}')">수정</button>
                 </td>`
               : ""
@@ -317,28 +614,31 @@ function render() {
       })
       .join("");
   } else if (state.tab === "history") {
-    rows = filterBySearch(pastRentals, ["setName", "partner_name", "memo"]);
+    rows = filterBySearch(pastRentals, ["setName", "partner_name", "usageText", "memo"]);
     thead.innerHTML = `<tr>
-      <th>번호</th><th>세트명</th><th>거래처 / 병원</th><th>출고일</th><th>입고일</th><th>대여기간</th><th>비고</th>
+      <th>번호</th><th>세트명</th><th>거래처 / 병원</th><th>출고일</th><th>입고일</th><th>대여기간</th><th>사용량</th><th>비고</th>
       ${state.isEditor ? "<th>작업</th>" : ""}
     </tr>`;
     tbody.innerHTML = rows
-      .map(
-        (r, idx) => `<tr>
+      .map((r, idx) => {
+        const pc = getPartnerColor(r.partner_name);
+        const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
+        return `<tr class="has-partner-accent" ${accentStyle}>
         <td>${idx + 1}</td>
         <td><strong>${escapeHtml(r.setName)}</strong></td>
-        <td>${escapeHtml(r.partner_name)}</td>
+        <td>${renderPartnerBadge(r.partner_name)}</td>
         <td>${escapeHtml(formatOutDate(r))}</td>
         <td>${escapeHtml(r.in_date)}</td>
         <td>${r.days}일</td>
+        <td class="usage-cell">${escapeHtml(r.usageText)}</td>
         <td>${escapeHtml(r.memo || "-")}</td>
         ${
           state.isEditor
             ? `<td><button class="btn btn-sm btn-ghost" onclick="openEditRental('${r.id}')">수정</button></td>`
             : ""
         }
-      </tr>`
-      )
+      </tr>`;
+      })
       .join("");
   } else if (state.tab === "remove") {
     rows = filterBySearch(state.removeSets, ["name", "note"]);
@@ -382,13 +682,15 @@ function renderRemoveLogs() {
   $("removeLogsCount").textContent = `${filtered.length}건`;
   $("removeLogsEmpty").classList.toggle("hidden", filtered.length > 0);
   $("removeLogsBody").innerHTML = filtered
-    .map(
-      (l) => `<tr>
+    .map((l) => {
+      const pc = getPartnerColor(l.partner_name);
+      const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
+      return `<tr class="has-partner-accent" ${accentStyle}>
       <td>${escapeHtml(l.tx_date)}</td>
       <td><span class="badge ${l.tx_type === "IN" ? "badge-editor" : "badge-warn"}">${l.tx_type === "IN" ? "입고 (+)" : "출고 (-)"}</span></td>
       <td><strong>${escapeHtml(l.itemName)}</strong></td>
       <td>${l.qty}개</td>
-      <td>${escapeHtml(l.partner_name || "-")}</td>
+      <td>${renderPartnerBadge(l.partner_name)}</td>
       <td>${escapeHtml(l.note || "-")}</td>
       <td>${escapeHtml(l.created_by || "-")}</td>
       ${
@@ -396,8 +698,8 @@ function renderRemoveLogs() {
           ? `<td><button class="btn btn-sm btn-danger-outline" onclick="cancelRemoveTx('${l.id}')">취소</button></td>`
           : ""
       }
-    </tr>`
-    )
+    </tr>`;
+    })
     .join("");
 }
 
@@ -421,7 +723,6 @@ document.querySelectorAll(".modal-backdrop").forEach((bd) => {
   bd.addEventListener("click", () => bd.closest(".modal").classList.add("hidden"));
 });
 
-// Tab & stat card navigation
 document.querySelectorAll(".tab, .stat-card").forEach((btn) => {
   btn.addEventListener("click", () => {
     state.tab = btn.dataset.tab;
@@ -487,6 +788,206 @@ $("btnSignUp").addEventListener("click", async () => {
   render();
 });
 
+// Return modal: interactive calendar & MES usage rows
+function renderReturnCalendar() {
+  const cal = $("returnCalendar");
+  const y = state.returnCalYear;
+  const m = state.returnCalMonth;
+  const selected = $("returnInDate").value;
+  const today = todayStr();
+
+  const firstDow = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+  let html = `
+    <div class="mini-cal-head">
+      <button type="button" class="mini-cal-nav" id="calPrevBtn">&lsaquo;</button>
+      <span class="mini-cal-title">${y}년 ${m + 1}월</span>
+      <button type="button" class="mini-cal-nav" id="calNextBtn">&rsaquo;</button>
+    </div>
+    <div class="mini-cal-grid">
+      <div class="mini-cal-dow sun">일</div>
+      <div class="mini-cal-dow">월</div>
+      <div class="mini-cal-dow">화</div>
+      <div class="mini-cal-dow">수</div>
+      <div class="mini-cal-dow">목</div>
+      <div class="mini-cal-dow">금</div>
+      <div class="mini-cal-dow sat">토</div>
+  `;
+
+  for (let i = 0; i < firstDow; i++) {
+    html += `<button type="button" class="mini-cal-day" disabled></button>`;
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const cls = ["mini-cal-day"];
+    if (ds === today) cls.push("is-today");
+    if (ds === state.returnOutDate) cls.push("is-outdate");
+    if (ds === selected) cls.push("is-selected");
+    html += `<button type="button" class="${cls.join(" ")}" data-date="${ds}">${d}</button>`;
+  }
+  html += `</div>`;
+  cal.innerHTML = html;
+
+  $("calPrevBtn").addEventListener("click", () => {
+    state.returnCalMonth -= 1;
+    if (state.returnCalMonth < 0) {
+      state.returnCalMonth = 11;
+      state.returnCalYear -= 1;
+    }
+    renderReturnCalendar();
+  });
+  $("calNextBtn").addEventListener("click", () => {
+    state.returnCalMonth += 1;
+    if (state.returnCalMonth > 11) {
+      state.returnCalMonth = 0;
+      state.returnCalYear += 1;
+    }
+    renderReturnCalendar();
+  });
+  cal.querySelectorAll("[data-date]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $("returnInDate").value = btn.dataset.date;
+      renderReturnCalendar();
+    });
+  });
+}
+
+function addUsageRow(init = {}) {
+  const container = $("returnUsageRows");
+  const row = document.createElement("div");
+  row.className = "usage-row";
+  row.innerHTML = `
+    <div class="ac-wrap ac-full">
+      <input type="text" class="usage-item-input" autocomplete="off" placeholder="품목명 또는 품번 검색..." value="${escapeHtml(init.name || "")}" data-code="${escapeHtml(init.code || "")}" />
+      <div class="ac-list hidden"></div>
+    </div>
+    <input type="text" class="usage-spec-input" placeholder="규격 (선택)" value="${escapeHtml(init.spec || "")}" />
+    <input type="number" class="usage-qty-input" min="1" value="${init.qty || 1}" />
+    <button type="button" class="usage-del-btn" title="삭제">&times;</button>
+  `;
+  container.appendChild(row);
+
+  const itemInput = row.querySelector(".usage-item-input");
+  const acList = row.querySelector(".ac-list");
+  const specInput = row.querySelector(".usage-spec-input");
+
+  attachAutocomplete(itemInput, acList, getMesItemSuggestions, (picked) => {
+    itemInput.value = picked.value;
+    itemInput.dataset.code = picked.raw?.code || "";
+    if (picked.raw?.specs) {
+      const firstSpec = picked.raw.specs.split("|")[0];
+      if (!specInput.value.trim()) specInput.value = firstSpec;
+      specInput.placeholder = picked.raw.specs.split("|").slice(0, 3).join(", ");
+    }
+  });
+
+  row.querySelector(".usage-del-btn").addEventListener("click", () => row.remove());
+}
+
+window.openReturnModal = function (rentalId) {
+  const r = state.rentals.find((x) => x.id === rentalId);
+  if (!r) return;
+  const setObj = state.sets.find((s) => s.id === r.set_id);
+
+  $("returnRentalId").value = r.id;
+  $("returnInfoBox").innerHTML = `
+    <strong>${escapeHtml(setObj?.name || "(세트)")}</strong>
+    ${renderPartnerBadge(r.partner_name)}
+    <span class="muted-text">출고일: ${escapeHtml(formatOutDate(r))}</span>
+  `;
+
+  const today = todayStr();
+  $("returnInDate").value = today;
+  const [yy, mm] = today.split("-").map(Number);
+  state.returnCalYear = yy;
+  state.returnCalMonth = mm - 1;
+  state.returnOutDate = r.out_date;
+  renderReturnCalendar();
+
+  $("returnUsageRows").innerHTML = "";
+  const existing = Array.isArray(r.usage_items) ? r.usage_items : [];
+  if (existing.length > 0) {
+    existing.forEach((it) => addUsageRow(it));
+  } else {
+    addUsageRow();
+  }
+
+  $("returnMemo").value = r.memo || "";
+  $("returnError").classList.add("hidden");
+  openModal("returnModal");
+};
+window.quickReturn = window.openReturnModal;
+
+$("returnInDate").addEventListener("change", (e) => {
+  if (e.target.value) {
+    const [yy, mm] = e.target.value.split("-").map(Number);
+    state.returnCalYear = yy;
+    state.returnCalMonth = mm - 1;
+    renderReturnCalendar();
+  }
+});
+
+$("btnReturnToday").addEventListener("click", () => {
+  const t = todayStr();
+  $("returnInDate").value = t;
+  const [yy, mm] = t.split("-").map(Number);
+  state.returnCalYear = yy;
+  state.returnCalMonth = mm - 1;
+  renderReturnCalendar();
+});
+
+$("btnAddUsageRow").addEventListener("click", () => addUsageRow());
+
+$("returnForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("returnError").classList.add("hidden");
+
+  const id = $("returnRentalId").value;
+  const in_date = $("returnInDate").value;
+  const memo = $("returnMemo").value.trim();
+
+  if (!in_date) {
+    $("returnError").textContent = "반납일을 선택하세요.";
+    $("returnError").classList.remove("hidden");
+    return;
+  }
+
+  const usage_items = [];
+  $("returnUsageRows").querySelectorAll(".usage-row").forEach((row) => {
+    const name = row.querySelector(".usage-item-input").value.trim();
+    const code = row.querySelector(".usage-item-input").dataset.code || "";
+    const spec = row.querySelector(".usage-spec-input").value.trim();
+    const qty = parseInt(row.querySelector(".usage-qty-input").value, 10) || 1;
+    if (name) usage_items.push({ code, name, spec, qty });
+  });
+
+  const usage_summary = usage_items
+    .map((it) => `${it.name}${it.spec ? `(${it.spec})` : ""} × ${it.qty}`)
+    .join(", ");
+
+  const { error } = await sb
+    .from("rentals")
+    .update({
+      in_date,
+      memo,
+      usage_items,
+      usage_summary,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+
+  if (error) {
+    $("returnError").textContent = "반납 저장 실패: " + error.message;
+    $("returnError").classList.remove("hidden");
+    return;
+  }
+
+  closeModal("returnModal");
+  await loadData();
+});
+
 // Rental modal (single & bulk)
 function populateSetSelect(selectedSetId = null, allowAll = false) {
   const { availableSets } = getComputedViews();
@@ -503,11 +1004,13 @@ window.openNewRentalForSet = function (setId = null) {
   $("rentalSingleSetField").classList.remove("hidden");
   $("rentalBulkSetsField").classList.add("hidden");
   $("rentalInDateField").classList.remove("hidden");
+  $("rentalUsageSummaryField").classList.add("hidden");
   $("rentalSetId").disabled = false;
   populateSetSelect(setId, false);
   $("rentalPartner").value = "";
   $("rentalOutDate").value = todayStr();
   $("rentalInDate").value = "";
+  $("rentalUsageSummary").value = "";
   $("rentalMemo").value = "";
   $("btnDeleteRental").classList.add("hidden");
   $("rentalError").classList.add("hidden");
@@ -529,6 +1032,7 @@ function openBulkRentalModal() {
   $("rentalSingleSetField").classList.add("hidden");
   $("rentalBulkSetsField").classList.remove("hidden");
   $("rentalInDateField").classList.add("hidden");
+  $("rentalUsageSummaryField").classList.add("hidden");
   $("rentalBulkCount").textContent = ids.length;
   $("rentalBulkTags").innerHTML = ids
     .map((id) => `<span class="tag-chip">${escapeHtml(setMap.get(id)?.name || id)}</span>`)
@@ -536,6 +1040,7 @@ function openBulkRentalModal() {
   $("rentalPartner").value = "";
   $("rentalOutDate").value = todayStr();
   $("rentalInDate").value = "";
+  $("rentalUsageSummary").value = "";
   $("rentalMemo").value = "";
   $("btnDeleteRental").classList.add("hidden");
   $("rentalError").classList.add("hidden");
@@ -558,33 +1063,17 @@ window.openEditRental = function (rentalId) {
   $("rentalSingleSetField").classList.remove("hidden");
   $("rentalBulkSetsField").classList.add("hidden");
   $("rentalInDateField").classList.remove("hidden");
+  $("rentalUsageSummaryField").classList.remove("hidden");
   populateSetSelect(r.set_id, true);
   $("rentalSetId").disabled = false;
   $("rentalPartner").value = r.partner_name;
   $("rentalOutDate").value = r.out_date;
   $("rentalInDate").value = r.in_date || "";
+  $("rentalUsageSummary").value = r.usage_summary || "";
   $("rentalMemo").value = r.memo || "";
   $("btnDeleteRental").classList.remove("hidden");
   $("rentalError").classList.add("hidden");
   openModal("rentalModal");
-};
-
-window.quickReturn = async function (rentalId) {
-  const r = state.rentals.find((x) => x.id === rentalId);
-  const setObj = state.sets.find((s) => s.id === r?.set_id);
-  if (!r) return;
-  if (!confirm(`[${setObj?.name || ""}] (${r.partner_name}) 오늘 날짜(${todayStr()})로 반납 처리할까요?`)) {
-    return;
-  }
-  const { error } = await sb
-    .from("rentals")
-    .update({ in_date: todayStr(), updated_at: new Date().toISOString() })
-    .eq("id", rentalId);
-  if (error) {
-    alert("반납 처리 실패: " + error.message);
-    return;
-  }
-  await loadData();
 };
 
 $("btnNewRental").addEventListener("click", () => openNewRentalForSet(null));
@@ -597,6 +1086,7 @@ $("rentalForm").addEventListener("submit", async (e) => {
   const partner_name = $("rentalPartner").value.trim();
   const out_date = $("rentalOutDate").value;
   const in_date = $("rentalInDate").value || null;
+  const usage_summary = $("rentalUsageSummary").value.trim();
   const memo = $("rentalMemo").value.trim();
 
   if (!partner_name || !out_date) {
@@ -610,7 +1100,7 @@ $("rentalForm").addEventListener("submit", async (e) => {
     const set_id = $("rentalSetId").value;
     res = await sb
       .from("rentals")
-      .update({ set_id, partner_name, out_date, in_date, memo, updated_at: new Date().toISOString() })
+      .update({ set_id, partner_name, out_date, in_date, usage_summary, memo, updated_at: new Date().toISOString() })
       .eq("id", id);
   } else if (state.bulkSetIds.length > 1) {
     const rows = state.bulkSetIds.map((set_id) => ({
@@ -975,13 +1465,14 @@ $("btnExportExcel").addEventListener("click", () => {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "7일이상세트");
     filename = `7일이상_장기대여세트_${today}.xlsx`;
   } else if (state.tab === "history") {
-    const data = filterBySearch(pastRentals, ["setName", "partner_name", "memo"]).map((r, i) => ({
+    const data = filterBySearch(pastRentals, ["setName", "partner_name", "usageText", "memo"]).map((r, i) => ({
       번호: i + 1,
       세트명: r.setName,
       거래처: r.partner_name,
       출고일: r.out_date,
       입고일: r.in_date,
       대여기간일수: r.days,
+      사용량: r.usageText === "-" ? "" : r.usageText,
       비고: r.memo || "",
     }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "이전대여이력");
@@ -1009,6 +1500,19 @@ $("btnExportExcel").addEventListener("click", () => {
   }
 
   XLSX.writeFile(wb, filename);
+});
+
+// Wire autocompletes
+attachAutocomplete($("searchInput"), $("searchAcList"), getSearchSuggestions, (picked) => {
+  $("searchInput").value = picked.value;
+  state.search = picked.value;
+  render();
+});
+attachAutocomplete($("rentalPartner"), $("rentalPartnerAcList"), getPartnerSuggestions, (picked) => {
+  $("rentalPartner").value = picked.value;
+});
+attachAutocomplete($("removeTxPartner"), $("removeTxPartnerAcList"), getPartnerSuggestions, (picked) => {
+  $("removeTxPartner").value = picked.value;
 });
 
 // Init

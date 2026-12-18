@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>세트 제품 수불 관리</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=20261218b" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -55,7 +55,10 @@
         <button class="tab" data-tab="remove" type="button">리무브세트</button>
       </div>
       <div class="actions">
-        <input id="searchInput" class="search-input" type="search" placeholder="세트명 또는 거래처 검색..." />
+        <div class="ac-wrap">
+          <input id="searchInput" class="search-input" type="search" autocomplete="off" placeholder="세트명 · 거래처 · 사용품목 검색..." />
+          <div id="searchAcList" class="ac-list hidden"></div>
+        </div>
         <button id="btnNewRental" class="btn btn-primary editor-only set-tab-only hidden" type="button">+ 출고 등록</button>
         <button id="btnNewSet" class="btn btn-outline editor-only set-tab-only hidden" type="button">+ 세트 추가</button>
         <button id="btnNewRemoveTx" class="btn btn-primary editor-only remove-tab-only hidden" type="button">+ 입출고 등록</button>
@@ -107,8 +110,6 @@
     </section>
   </main>
 
-  <datalist id="partnerDatalist"></datalist>
-
   <!-- 로그인 모달 -->
   <div id="authModal" class="modal hidden">
     <div class="modal-backdrop"></div>
@@ -136,7 +137,7 @@
     </div>
   </div>
 
-  <!-- 출고(대여) 등록 모달 (단일 / 다중 일괄 지원) -->
+  <!-- 출고(대여) 등록/수정 모달 (단일 / 다중 일괄 지원) -->
   <div id="rentalModal" class="modal hidden">
     <div class="modal-backdrop"></div>
     <div class="modal-card">
@@ -154,10 +155,13 @@
           <span>선택된 세트 (<strong id="rentalBulkCount">0</strong>개)</span>
           <div id="rentalBulkTags" class="tag-list"></div>
         </div>
-        <label class="field">
-          <span>거래처 / 병원명</span>
-          <input id="rentalPartner" type="text" list="partnerDatalist" required placeholder="예: 마디탄탄, 굿메디칼" />
-        </label>
+        <div class="field">
+          <span>거래처 / 병원명 (MES 거래처 자동완성)</span>
+          <div class="ac-wrap ac-full">
+            <input id="rentalPartner" type="text" autocomplete="off" required placeholder="거래처명 또는 코드 입력..." />
+            <div id="rentalPartnerAcList" class="ac-list hidden"></div>
+          </div>
+        </div>
         <label class="field">
           <span>출고일</span>
           <input id="rentalOutDate" type="date" required />
@@ -165,6 +169,10 @@
         <label id="rentalInDateField" class="field">
           <span>입고일 (반납 완료 시 입력, 대여중이면 비워두기)</span>
           <input id="rentalInDate" type="date" />
+        </label>
+        <label id="rentalUsageSummaryField" class="field hidden">
+          <span>사용량 요약</span>
+          <input id="rentalUsageSummary" type="text" placeholder="예: Novle Screw Ø2.5x14mm 2ea" />
         </label>
         <label class="field">
           <span>비고</span>
@@ -175,6 +183,52 @@
           <button id="btnDeleteRental" class="btn btn-danger hidden" type="button">삭제</button>
           <button class="btn btn-ghost" data-close="rentalModal" type="button">취소</button>
           <button class="btn btn-primary" type="submit">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 반납 처리 모달 (달력 클릭 날짜 선택 + MES 품목 사용량 입력) -->
+  <div id="returnModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2>반납 처리 (입고)</h2>
+        <button class="modal-close" data-close="returnModal" type="button">&times;</button>
+      </div>
+      <form id="returnForm">
+        <input id="returnRentalId" type="hidden" />
+        <div id="returnInfoBox" class="return-info-box"></div>
+
+        <div class="return-grid">
+          <div class="return-cal-col">
+            <div class="field">
+              <span>반납일 (달력 클릭 선택)</span>
+              <div class="date-input-row">
+                <input id="returnInDate" type="date" required />
+                <button id="btnReturnToday" class="btn btn-sm btn-outline" type="button">오늘</button>
+              </div>
+            </div>
+            <div id="returnCalendar" class="mini-cal"></div>
+          </div>
+
+          <div class="return-usage-col">
+            <div class="usage-header">
+              <span>사용량 입력 (MES 품목 자동완성)</span>
+              <button id="btnAddUsageRow" class="btn btn-sm btn-outline" type="button">+ 품목 추가</button>
+            </div>
+            <div id="returnUsageRows" class="usage-rows"></div>
+            <label class="field" style="margin-top: 10px;">
+              <span>비고</span>
+              <input id="returnMemo" type="text" placeholder="반납 시 특이사항 (선택 입력)" />
+            </label>
+          </div>
+        </div>
+
+        <div id="returnError" class="error-text hidden"></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" data-close="returnModal" type="button">취소</button>
+          <button class="btn btn-primary" type="submit">반납 완료 저장</button>
         </div>
       </form>
     </div>
@@ -236,10 +290,13 @@
           <span>수량</span>
           <input id="removeTxQty" type="number" min="1" value="1" required />
         </label>
-        <label class="field">
-          <span>거래처 / 병원명</span>
-          <input id="removeTxPartner" type="text" list="partnerDatalist" placeholder="예: 마디탄탄 (입고 시 사유 또는 반납처)" />
-        </label>
+        <div class="field">
+          <span>거래처 / 병원명 (MES 거래처 자동완성)</span>
+          <div class="ac-wrap ac-full">
+            <input id="removeTxPartner" type="text" autocomplete="off" placeholder="거래처명 또는 코드 입력..." />
+            <div id="removeTxPartnerAcList" class="ac-list hidden"></div>
+          </div>
+        </div>
         <label class="field">
           <span>일자</span>
           <input id="removeTxDate" type="date" required />
@@ -344,6 +401,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261218"></script>
+  <script src="app.js?v=20261218b"></script>
 </body>
 </html>
