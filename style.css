@@ -875,3 +875,15 @@ tr.has-partner-accent td:first-child {
   .actions { grid-template-columns: 1fr; }
   .ganap-filter-row { grid-template-columns: 1fr; }
 }
+
+/* Mobile menu: all tabs visible at a glance */
+@media (max-width: 720px) {
+  .stats-grid { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
+  .stat-card { padding: 8px 6px; align-items: center; text-align: center; gap: 2px; }
+  .stat-label { font-size: 10px; line-height: 1.2; word-break: keep-all; }
+  .stat-value { font-size: 17px; }
+  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; overflow: visible; padding-bottom: 0; }
+  .tab { padding: 11px 2px; font-size: 12px; border-radius: 9px; white-space: nowrap; text-align: center; }
+  .subtabs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; overflow: visible; }
+  .subtab { justify-content: center; padding: 10px 2px; font-size: 12px; white-space: nowrap; }
+}
