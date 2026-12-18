@@ -887,3 +887,5 @@ tr.has-partner-accent td:first-child {
   .subtabs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; overflow: visible; }
   .subtab { justify-content: center; padding: 10px 2px; font-size: 12px; white-space: nowrap; }
 }
+.item-name-link { background:none; border:none; padding:4px 2px; font:inherit; font-weight:700; color:var(--primary); cursor:pointer; text-align:left; }
+.item-name-link:hover { text-decoration:underline; }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
   <title>세트 제품 수불 관리</title>
-  <link rel="stylesheet" href="style.css?v=20261219c" />
+  <link rel="stylesheet" href="style.css?v=20261219d" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -565,6 +565,22 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261219a"></script>
+
+  <!-- 리무브세트 구성 보기 모달 -->
+  <div id="removeCompModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="removeCompTitle">리무브세트 구성</h2>
+        <button class="modal-close" data-close="removeCompModal" type="button">&times;</button>
+      </div>
+      <div id="removeCompBody"></div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close="removeCompModal" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=20261219d"></script>
 </body>
 </html>

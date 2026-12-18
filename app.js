@@ -1101,7 +1101,7 @@ function render() {
           const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
           return `<tr class="has-partner-accent ${isOver ? "row-overdue" : ""}" ${accentStyle}>
           <td>${idx + 1}</td>
-          <td><strong>${escapeHtml(l.itemName)}</strong></td>
+          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
           <td>${renderPartnerBadge(l.partner_name)}</td>
           <td>${escapeHtml(l.tx_date)}</td>
           <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${l.days}일째</span></td>
@@ -1138,7 +1138,7 @@ function render() {
           <td>${escapeHtml(l.tx_date)}</td>
           <td>${escapeHtml(l.in_date || "-")}</td>
           <td>${kindBadge}</td>
-          <td><strong>${escapeHtml(l.itemName)}</strong></td>
+          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
           <td>${l.qty}개</td>
           <td>${renderPartnerBadge(l.partner_name)}</td>
           <td>${escapeHtml(l.worker_name || "-")}</td>
@@ -1162,7 +1162,7 @@ function render() {
         .map(
           (item, idx) => `<tr>
           <td>${idx + 1}</td>
-          <td><strong>${escapeHtml(item.name)}</strong></td>
+          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${item.id}')">${escapeHtml(item.name)}</button></td>
           <td><strong>${item.base_stock ?? 0}개</strong></td>
           <td>${escapeHtml(item.note || "-")}</td>
           ${
@@ -1181,6 +1181,55 @@ function render() {
   empty.classList.toggle("hidden", rows.length > 0);
 }
 
+
+// 리무브세트 구성 보기: 품목명 -> 가납SET(Remove/Removal) 매핑
+const REMOVE_SET_MAP = {
+  "4.0CCS": "OTS-CCS40.03",
+  "5.0CCS": "OTS-CCS50.03",
+  "6.5CCS": "OTS-CCS60.03",
+  "HTO": "OTS-HTOT.03",
+  "HTO 구형": "OTS-HTOT.03",
+  "Tibia(Femur) Nail 1": "OTS-NAIL.01",
+  "PFN Nail 신형": "OTS-PFNR.02",
+  "Radius": "OTS-RADIUS02",
+  "Small": "OTS-Small Novle.03",
+  "Large Tibia": "OTS-TIBIA.05",
+  "Large Femur": "OTS-FEMUR.03",
+  "EF mini": "OTS-EF MINI.02",
+  "EF Wrist": "OTS-EF WRIST.02",
+  "CHS": "OTS-CHS.03",
+  "Spine 구형": "OTS-SPINE.01",
+  "Spine 신형": "OTS-SPINE.01",
+  "mini": "OTS-MINI.03",
+  "VPS 3.2": "OTS-VPS.03",
+  "VPS 4.0": "OTS-VPS.06",
+  "VPS5.0/6.0": "OTS-VPS.09",
+  "Elbow": "OTS-ELBOW.02",
+};
+window.openRemoveComposition = async function (removeSetId) {
+  const item = state.removeSets.find((r) => r.id === removeSetId);
+  const title = $("removeCompTitle");
+  const body = $("removeCompBody");
+  title.textContent = item ? `${item.name} 구성` : "리무브세트 구성";
+  body.innerHTML = `<div class="empty-state">구성을 불러오는 중...</div>`;
+  openModal("removeCompModal");
+  await ensureGanapLoaded();
+  const setCd = item ? REMOVE_SET_MAP[item.name] : null;
+  const set = setCd ? state.ganapSets.find((x) => x.set_cd === setCd) : null;
+  if (!set) {
+    body.innerHTML = `<div class="empty-state">이 품목에 연결된 구성(가납SET)이 없습니다.</div>`;
+    return;
+  }
+  const items = ganapItemsOf(set.set_cd);
+  const totalQty = items.reduce((sum, it) => sum + (Number(it.ba_quant) || 0), 0);
+  body.innerHTML = `
+    <div class="return-info-box"><strong>${escapeHtml(set.set_cd)}</strong><span>${escapeHtml(set.set_nm || "")}</span><span class="muted-text">품목 ${items.length}종 · 총 수량 ${totalQty}</span></div>
+    <div class="table-wrap"><table class="data-table">
+      <thead><tr><th>순번</th><th>품번</th><th>품목명</th><th>규격</th><th>단위</th><th>수량</th></tr></thead>
+      <tbody>${items.map((it, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(it.item_cd || "")}</td><td>${escapeHtml(it.item_nm || "")}</td><td>${escapeHtml(it.item_size || "")}</td><td>${escapeHtml(it.item_unit || "")}</td><td><strong>${it.ba_quant ?? ""}</strong></td></tr>`).join("")}</tbody>
+    </table></div>`;
+};
+
 function renderRemoveLogs() {
   const remMap = new Map(state.removeSets.map((r) => [r.id, r]));
   const enriched = state.removeLogs.map((l) => ({
@@ -1198,7 +1247,7 @@ function renderRemoveLogs() {
       return `<tr class="has-partner-accent" ${accentStyle}>
       <td>${escapeHtml(l.tx_date)}</td>
       <td><span class="badge ${l.tx_type === "IN" ? "badge-editor" : "badge-warn"}">${l.tx_type === "IN" ? "입고 (+)" : "출고 (-)"}</span></td>
-      <td><strong>${escapeHtml(l.itemName)}</strong></td>
+      <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
       <td>${l.qty}개</td>
       <td>${renderPartnerBadge(l.partner_name)}</td>
       <td>${escapeHtml(l.note || "-")}</td>
