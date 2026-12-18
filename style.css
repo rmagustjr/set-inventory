@@ -927,3 +927,11 @@ tr.has-partner-accent td:first-child {
 .comp-main strong { font-size:13px; }
 .comp-main small { font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .comp-qty { flex:0 0 auto; font-weight:800; font-size:14px; color:var(--primary); background:#eff6ff; border-radius:999px; padding:3px 10px; }
+.comp-row { padding:12px 6px; gap:12px; }
+.comp-no { font-size:13px; flex-basis:28px; }
+.comp-main strong { font-size:16px; line-height:1.35; white-space:normal; word-break:break-all; }
+.comp-main small { font-size:13px; white-space:normal; line-height:1.5; margin-top:2px; }
+.comp-qty { font-size:13px; padding:5px 12px; }
+.c-partner { color:#2563eb; font-weight:700; }
+.c-date { color:#b45309; font-weight:700; }
+.c-worker { color:#059669; font-weight:700; }

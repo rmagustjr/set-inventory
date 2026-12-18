@@ -971,7 +971,7 @@ window.openStatPopup = function (type) {
   $("removeCompTitle").textContent = `${statPopupTitle} (${rows.length}건)`;
   $("removeCompBody").innerHTML = `
     <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button type="button" class="btn btn-sm btn-primary" onclick="downloadStatExcel()">엑셀로 변환</button></div>
-    <div class="comp-list">${rows.map((r, i) => `<div class="comp-row"><span class="comp-no">${i + 1}</span><span class="comp-main"><strong>${escapeHtml(r.세트명)}</strong><small>${escapeHtml(r.업체명)} · ${escapeHtml(r.출고일 || "-")} · ${escapeHtml(r.출고자 || "-")}</small></span><span class="comp-qty">${escapeHtml(r.비고)}</span></div>`).join("") || '<div class="empty-state">없음</div>'}</div>`;
+    <div class="comp-list">${rows.map((r, i) => `<div class="comp-row"><span class="comp-no">${i + 1}</span><span class="comp-main"><strong>${escapeHtml(r.세트명)}</strong><small><span class="c-partner">${escapeHtml(r.업체명)}</span> · <span class="c-date">${escapeHtml(r.출고일 || "-")}</span> · <span class="c-worker">${escapeHtml(r.출고자 || "-")}</span></small></span><span class="comp-qty">${escapeHtml(r.비고)}</span></div>`).join("") || '<div class="empty-state">없음</div>'}</div>`;
   openModal("removeCompModal");
 };
 window.downloadStatExcel = function () {
