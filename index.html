@@ -53,6 +53,7 @@
         <button class="tab" data-tab="overdue" type="button">7일 이상 세트</button>
         <button class="tab" data-tab="history" type="button">이전 대여 이력</button>
         <button class="tab" data-tab="remove" type="button">리무브세트</button>
+        <button class="tab" data-tab="ganap" type="button">가납SET 관리</button>
       </div>
       <div class="actions">
         <div class="ac-wrap">
@@ -81,13 +82,80 @@
       <button class="subtab" data-rtab="history" type="button">이전 이력 <span class="subtab-badge" id="remCountHistory">0</span></button>
     </section>
 
-    <section class="table-wrap">
+    <section id="mainTableWrap" class="table-wrap">
       <div id="loadingBar" class="loading-bar">데이터를 불러오는 중...</div>
       <table id="dataTable" class="data-table">
         <thead id="tableHead"></thead>
         <tbody id="tableBody"></tbody>
       </table>
       <div id="emptyState" class="empty-state hidden">표시할 항목이 없습니다.</div>
+    </section>
+
+    <section id="ganapTab" class="ganap-tab hidden">
+      <div class="ganap-filters">
+        <div class="ganap-filter-row">
+          <label class="ganap-fl"><span>SET번호</span><input id="ganapQ" type="search" placeholder="SET번호 또는 SET명 검색" /></label>
+          <label class="ganap-fl"><span>품번</span><input id="ganapItemCode" type="search" placeholder="품번 검색" /></label>
+          <label class="ganap-fl"><span>품명</span><input id="ganapItemName" type="search" placeholder="품명 검색" /></label>
+          <label class="ganap-fl"><span>규격</span><input id="ganapItemSpec" type="search" placeholder="규격 검색" /></label>
+        </div>
+        <div class="ganap-filter-row">
+          <label class="ganap-fl"><span>대분류</span><select id="ganapLenL"></select></label>
+          <label class="ganap-fl"><span>중분류</span><select id="ganapLenM"></select></label>
+          <label class="ganap-fl"><span>소분류</span><select id="ganapLenS"></select></label>
+          <button id="btnGanapReset" class="btn btn-sm btn-outline" type="button">필터 초기화</button>
+          <button id="btnGanapNewSet" class="btn btn-sm btn-outline editor-only hidden" type="button">+ 새 SET 등록</button>
+          <span id="ganapCount" class="muted-text"></span>
+        </div>
+      </div>
+      <div class="ganap-split">
+        <div class="ganap-left">
+          <div class="table-wrap ganap-list-wrap">
+            <table class="data-table ganap-set-table">
+              <thead>
+                <tr>
+                  <th>SET코드</th><th>SET명</th><th>품목유형</th><th>대분류</th><th>중분류</th><th>소분류</th><th>월단기횟수</th><th>품목수</th>
+                </tr>
+              </thead>
+              <tbody id="ganapSetBody"></tbody>
+            </table>
+            <div id="ganapEmpty" class="empty-state hidden">조건에 맞는 SET가 없습니다.</div>
+          </div>
+        </div>
+        <div class="ganap-right">
+          <div id="ganapDetailEmpty" class="empty-state">왼쪽 목록에서 SET를 선택하세요.</div>
+          <div id="ganapDetail" class="hidden">
+            <div class="ganap-detail-head">
+              <label class="ganap-df"><span>SET품번</span><input id="ganapSetCd" type="text" readonly /></label>
+              <label class="ganap-df ganap-df-wide"><span>SET명</span><input id="ganapSetNm" type="text" readonly /></label>
+              <label class="ganap-df"><span>적용일자</span><input id="ganapApplyDate" type="text" readonly /></label>
+              <label class="ganap-df"><span>종료일자</span><input id="ganapEndDate" type="text" readonly /></label>
+              <label class="ganap-df ganap-df-wide"><span>비고</span><input id="ganapRemark" type="text" readonly /></label>
+              <div class="ganap-detail-actions editor-only hidden">
+                <button id="btnGanapEdit" class="btn btn-sm btn-outline" type="button">수정</button>
+                <button id="btnGanapSave" class="btn btn-sm btn-primary hidden" type="button">저장</button>
+                <button id="btnGanapCancel" class="btn btn-sm btn-ghost hidden" type="button">취소</button>
+                <button id="btnGanapAddRow" class="btn btn-sm btn-outline hidden" type="button">+ 행 추가</button>
+                <button id="btnGanapDeleteSet" class="btn btn-sm btn-danger-outline" type="button">SET 삭제</button>
+              </div>
+            </div>
+            <div class="table-wrap ganap-item-wrap">
+              <table class="data-table ganap-item-table">
+                <thead>
+                  <tr>
+                    <th>순번</th><th>품번</th><th>품목명</th><th>규격</th><th>단위</th><th>기본수량</th><th>보험코드</th><th>보험수가</th><th>소모품</th><th id="ganapDelTh" class="hidden">삭제</th>
+                  </tr>
+                </thead>
+                <tbody id="ganapItemBody"></tbody>
+              </table>
+            </div>
+            <div class="ganap-footer">
+              <span id="ganapItemCount">품목 수 0종</span>
+              <span id="ganapTotalQty">총 수량 0</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section id="removeLogsSection" class="sub-section hidden">
@@ -376,6 +444,34 @@
         <div class="modal-footer">
           <button class="btn btn-ghost" data-close="removeReturnModal" type="button">취소</button>
           <button class="btn btn-primary" type="submit">반납 완료 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 가납SET 새 SET 등록 모달 -->
+  <div id="ganapSetModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>가납SET 새 SET 등록</h2>
+        <button class="modal-close" data-close="ganapSetModal" type="button">&times;</button>
+      </div>
+      <form id="ganapSetForm">
+        <label class="field"><span>SET코드 (SET번호)</span><input id="ganapNewSetCd" type="text" required placeholder="예: OTS-CCS40.01" /></label>
+        <label class="field"><span>SET명</span><input id="ganapNewSetNm" type="text" required placeholder="예: CCS System Ø4.0mm (Full Set)" /></label>
+        <label class="field"><span>품목유형</span><input id="ganapNewItemTypeNm" type="text" value="의료기기" /></label>
+        <label class="field"><span>대분류</span><input id="ganapNewLenL" type="text" placeholder="예: screw system" /></label>
+        <label class="field"><span>중분류</span><input id="ganapNewLenM" type="text" placeholder="예: ccs system" /></label>
+        <label class="field"><span>소분류</span><input id="ganapNewLenS" type="text" placeholder="예: full set" /></label>
+        <label class="field"><span>월단기횟수</span><input id="ganapNewMonthAv" type="text" value="무제한" /></label>
+        <label class="field"><span>적용일자</span><input id="ganapNewApply" type="date" /></label>
+        <label class="field"><span>종료일자</span><input id="ganapNewEnd" type="date" /></label>
+        <label class="field"><span>비고</span><input id="ganapNewRemark" type="text" placeholder="선택 입력" /></label>
+        <div id="ganapSetError" class="error-text hidden"></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" data-close="ganapSetModal" type="button">취소</button>
+          <button class="btn btn-primary" type="submit">등록</button>
         </div>
       </form>
     </div>

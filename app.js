@@ -42,6 +42,14 @@ const state = {
   removeReturnLogId: null,
   remReturnCalYear: new Date().getFullYear(),
   remReturnCalMonth: new Date().getMonth(),
+  ganapSets: [],
+  ganapItems: [],
+  ganapLoaded: false,
+  ganapSelected: null,
+  ganapEdit: false,
+  ganapDraft: null,
+  ganapDeletedIds: [],
+  ganapFilter: { q: "", itemCode: "", itemName: "", itemSpec: "", l: "", m: "", s: "" },
   returnCalYear: new Date().getFullYear(),
   returnCalMonth: new Date().getMonth(),
   returnOutDate: "",
@@ -364,13 +372,14 @@ function getMesItemSuggestions(q) {
 
 function updateToolbarVisibility() {
   const isRemove = state.tab === "remove";
+  const isGanap = state.tab === "ganap";
   document.querySelectorAll(".editor-only").forEach((el) => {
     const isSetOnly = el.classList.contains("set-tab-only");
     const isRemOnly = el.classList.contains("remove-tab-only");
     if (!state.isEditor) {
       el.classList.add("hidden");
     } else if (isSetOnly) {
-      el.classList.toggle("hidden", isRemove);
+      el.classList.toggle("hidden", isRemove || isGanap);
     } else if (isRemOnly) {
       el.classList.toggle("hidden", !isRemove);
     } else {
@@ -531,6 +540,388 @@ function getRemoveViews() {
   return { available, activeOut, history };
 }
 
+// ----------------------------------------------------------------
+// 가납SET 관리 (mes_sets / mes_set_items)
+// ----------------------------------------------------------------
+async function ensureGanapLoaded(force = false) {
+  if (state.ganapLoaded && !force) return;
+  const [sets, items] = await Promise.all([
+    fetchAllRows("mes_sets", "set_cd"),
+    fetchAllRows("mes_set_items", "id"),
+  ]);
+  state.ganapSets = (sets || []).slice().sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || String(a.set_cd).localeCompare(String(b.set_cd)));
+  state.ganapItems = items || [];
+  state.ganapLoaded = true;
+  populateGanapFilters();
+}
+
+function populateGanapFilters() {
+  const uniq = (key) => Array.from(new Set(state.ganapSets.map((s) => String(s[key] || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  const fill = (selId, values, placeholder) => {
+    const el = $(selId);
+    if (!el) return;
+    const cur = el.value;
+    el.innerHTML = `<option value="">${placeholder}</option>` + values.map((v) => `<option value="${escapeHtml(v).replace(/"/g, "&quot;")}">${escapeHtml(v)}</option>`).join("");
+    el.value = values.includes(cur) ? cur : "";
+  };
+  fill("ganapLenL", uniq("len_l_nm"), "대분류 전체");
+  fill("ganapLenM", uniq("len_m_nm"), "중분류 전체");
+  fill("ganapLenS", uniq("len_s_nm"), "소분류 전체");
+}
+
+function ganapItemsOf(setCd) {
+  return state.ganapItems
+    .filter((it) => it.set_cd === setCd)
+    .slice()
+    .sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0) || String(a.item_cd).localeCompare(String(b.item_cd)));
+}
+
+function filteredGanapSets() {
+  const f = state.ganapFilter;
+  let sets = state.ganapSets.filter((s) => {
+    if (f.l && (s.len_l_nm || "") !== f.l) return false;
+    if (f.m && (s.len_m_nm || "") !== f.m) return false;
+    if (f.s && (s.len_s_nm || "") !== f.s) return false;
+    const q = f.q.trim().toLowerCase();
+    if (q && !String(s.set_cd || "").toLowerCase().includes(q) && !String(s.set_nm || "").toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const ic = f.itemCode.trim().toLowerCase();
+  const inm = f.itemName.trim().toLowerCase();
+  const isp = f.itemSpec.trim().toLowerCase();
+  if (ic || inm || isp) {
+    const match = new Set();
+    for (const it of state.ganapItems) {
+      if (ic && !String(it.item_cd || "").toLowerCase().includes(ic)) continue;
+      if (inm && !String(it.item_nm || "").toLowerCase().includes(inm)) continue;
+      if (isp && !String(it.item_size || "").toLowerCase().includes(isp)) continue;
+      match.add(it.set_cd);
+    }
+    sets = sets.filter((s) => match.has(s.set_cd));
+  }
+  return sets;
+}
+
+function renderGanap() {
+  if (state.tab !== "ganap") return;
+  const rows = filteredGanapSets();
+  $("ganapCount").textContent = `${rows.length}개 SET`;
+  $("ganapSetBody").innerHTML = rows
+    .map((s) => {
+      const sel = s.set_cd === state.ganapSelected ? " ganap-selected" : "";
+      const safe = escapeHtml(s.set_cd).replace(/'/g, "&#39;");
+      return `<tr class="${sel}" onclick="selectGanapSet('${safe}')">
+        <td><strong>${escapeHtml(s.set_cd)}</strong></td>
+        <td>${escapeHtml(s.set_nm)}</td>
+        <td>${escapeHtml(s.item_type_nm || s.item_type || "")}</td>
+        <td>${escapeHtml(s.len_l_nm)}</td>
+        <td>${escapeHtml(s.len_m_nm)}</td>
+        <td>${escapeHtml(s.len_s_nm)}</td>
+        <td>${escapeHtml(s.month_av_nm || s.month_av_count || "")}</td>
+        <td>${s.prd_count ?? 0}</td>
+      </tr>`;
+    })
+    .join("");
+  $("ganapEmpty").classList.toggle("hidden", rows.length > 0);
+  renderGanapDetail();
+}
+
+function renderGanapDetail() {
+  const s = state.ganapSets.find((x) => x.set_cd === state.ganapSelected);
+  $("ganapDetail").classList.toggle("hidden", !s);
+  $("ganapDetailEmpty").classList.toggle("hidden", !!s);
+  $("ganapDetailEmpty").textContent = state.ganapSets.length ? "왼쪽 목록에서 SET를 선택하세요." : "가납SET 데이터를 불러오는 중...";
+  if (!s) return;
+
+  const editing = !!state.ganapEdit && state.isEditor;
+  $("ganapSetCd").value = s.set_cd;
+  $("ganapSetNm").value = s.set_nm || "";
+  $("ganapApplyDate").value = s.apply_date || "";
+  $("ganapEndDate").value = s.end_date || "";
+  $("ganapRemark").value = s.remark || "";
+  ["ganapSetNm", "ganapApplyDate", "ganapEndDate", "ganapRemark"].forEach((id) => {
+    $(id).readOnly = !editing;
+  });
+  $("ganapApplyDate").placeholder = editing ? "YYYY-MM-DD" : "";
+  $("ganapEndDate").placeholder = editing ? "YYYY-MM-DD" : "";
+
+  const viewerCanEdit = state.isEditor;
+  $("btnGanapEdit").classList.toggle("hidden", !viewerCanEdit || editing);
+  $("btnGanapDeleteSet").classList.toggle("hidden", !viewerCanEdit || editing);
+  $("btnGanapSave").classList.toggle("hidden", !editing);
+  $("btnGanapCancel").classList.toggle("hidden", !editing);
+  $("btnGanapAddRow").classList.toggle("hidden", !editing);
+  $("ganapDelTh").classList.toggle("hidden", !editing);
+
+  const rows = editing && state.ganapDraft ? state.ganapDraft : ganapItemsOf(s.set_cd);
+  const body = $("ganapItemBody");
+  if (editing) {
+    body.innerHTML = rows
+      .map(
+        (it, idx) => `<tr>
+          <td style="width:52px"><input type="number" data-idx="${idx}" data-field="seq" value="${it.seq ?? idx}" /></td>
+          <td><input type="text" data-idx="${idx}" data-field="item_cd" value="${escapeHtml(it.item_cd || "")}" /></td>
+          <td><input type="text" data-idx="${idx}" data-field="item_nm" value="${escapeHtml(it.item_nm || "")}" /></td>
+          <td><input type="text" data-idx="${idx}" data-field="item_size" value="${escapeHtml(it.item_size || "")}" /></td>
+          <td style="width:56px"><input type="text" data-idx="${idx}" data-field="item_unit" value="${escapeHtml(it.item_unit || "")}" /></td>
+          <td style="width:64px"><input type="number" data-idx="${idx}" data-field="ba_quant" value="${it.ba_quant ?? 0}" /></td>
+          <td><input type="text" data-idx="${idx}" data-field="ins_code" value="${escapeHtml(it.ins_code || "")}" /></td>
+          <td style="width:84px"><input type="number" data-idx="${idx}" data-field="ins_medical_charge" value="${it.ins_medical_charge ?? 0}" /></td>
+          <td style="width:56px"><input type="text" data-idx="${idx}" data-field="expendable" value="${escapeHtml(it.expendable || "")}" /></td>
+          <td style="width:46px"><button type="button" class="btn btn-sm btn-ghost" onclick="ganapRemoveRow(${idx})">&times;</button></td>
+        </tr>`
+      )
+      .join("");
+  } else {
+    body.innerHTML = rows
+      .map(
+        (it, idx) => `<tr>
+          <td>${idx + 1}</td>
+          <td><strong>${escapeHtml(it.item_cd || "")}</strong></td>
+          <td>${escapeHtml(it.item_nm || "")}</td>
+          <td>${escapeHtml(it.item_size || "")}</td>
+          <td>${escapeHtml(it.item_unit || "")}</td>
+          <td>${it.ba_quant ?? 0}</td>
+          <td>${escapeHtml(it.ins_code || "")}</td>
+          <td>${it.ins_medical_charge ?? 0}</td>
+          <td>${String(it.expendable || "") === "1" ? "예" : ""}</td>
+        </tr>`
+      )
+      .join("");
+  }
+  const totalQty = rows.reduce((sum, it) => sum + (Number(it.ba_quant) || 0), 0);
+  $("ganapItemCount").textContent = `품목 수 ${rows.length}종`;
+  $("ganapTotalQty").textContent = `총 수량 ${totalQty}`;
+}
+
+window.selectGanapSet = function (setCd) {
+  state.ganapSelected = setCd;
+  state.ganapEdit = false;
+  state.ganapDraft = null;
+  state.ganapDeletedIds = [];
+  renderGanap();
+};
+
+window.ganapRemoveRow = function (idx) {
+  if (!state.ganapDraft) return;
+  const row = state.ganapDraft[idx];
+  if (!row) return;
+  if (row.id) state.ganapDeletedIds.push(row.id);
+  state.ganapDraft.splice(idx, 1);
+  renderGanapDetail();
+};
+
+$("ganapItemBody").addEventListener("input", (e) => {
+  const t = e.target;
+  if (!t || !t.dataset || t.dataset.field == null) return;
+  const idx = Number(t.dataset.idx);
+  if (!state.ganapDraft || !state.ganapDraft[idx]) return;
+  const field = t.dataset.field;
+  if (field === "ba_quant" || field === "seq" || field === "ins_medical_charge") {
+    state.ganapDraft[idx][field] = t.value === "" ? 0 : Number(t.value);
+  } else {
+    state.ganapDraft[idx][field] = t.value;
+  }
+});
+
+$("btnGanapEdit").addEventListener("click", () => {
+  if (!state.ganapSelected || !state.isEditor) return;
+  state.ganapEdit = true;
+  state.ganapDeletedIds = [];
+  state.ganapDraft = ganapItemsOf(state.ganapSelected).map((it) => ({ ...it }));
+  renderGanapDetail();
+});
+
+$("btnGanapCancel").addEventListener("click", () => {
+  state.ganapEdit = false;
+  state.ganapDraft = null;
+  state.ganapDeletedIds = [];
+  renderGanapDetail();
+});
+
+$("btnGanapAddRow").addEventListener("click", () => {
+  if (!state.ganapEdit || !state.ganapDraft) return;
+  const maxSeq = state.ganapDraft.reduce((m, it) => Math.max(m, Number(it.seq) || 0), -1);
+  state.ganapDraft.push({ id: null, set_cd: state.ganapSelected, seq: maxSeq + 1, item_cd: "", item_nm: "", item_size: "", item_unit: "ea", ba_quant: 1, ins_code: "", ins_medical_charge: 0, expendable: "" });
+  renderGanapDetail();
+});
+
+$("btnGanapSave").addEventListener("click", async () => {
+  const setCd = state.ganapSelected;
+  if (!setCd || !state.ganapEdit || !state.ganapDraft) return;
+  const s = state.ganapSets.find((x) => x.set_cd === setCd);
+  if (!s) return;
+  $("btnGanapSave").disabled = true;
+  try {
+    const setPayload = {
+      set_nm: $("ganapSetNm").value.trim(),
+      apply_date: $("ganapApplyDate").value.trim(),
+      end_date: $("ganapEndDate").value.trim(),
+      remark: $("ganapRemark").value.trim(),
+      prd_count: state.ganapDraft.length,
+      updated_at: new Date().toISOString(),
+    };
+    const { error: setErr } = await sb.from("mes_sets").update(setPayload).eq("set_cd", setCd);
+    if (setErr) throw setErr;
+    if (state.ganapDeletedIds.length) {
+      const { error: delErr } = await sb.from("mes_set_items").delete().in("id", state.ganapDeletedIds);
+      if (delErr) throw delErr;
+    }
+    for (let i = 0; i < state.ganapDraft.length; i++) {
+      const it = state.ganapDraft[i];
+      const payload = {
+        set_cd: setCd,
+        seq: Number(it.seq) || i,
+        item_cd: String(it.item_cd || "").trim(),
+        item_nm: String(it.item_nm || "").trim(),
+        item_size: String(it.item_size || "").trim(),
+        item_unit: String(it.item_unit || "").trim(),
+        ba_quant: Number(it.ba_quant) || 0,
+        ins_code: String(it.ins_code || "").trim(),
+        ins_medical_charge: Number(it.ins_medical_charge) || 0,
+        expendable: String(it.expendable || "").trim(),
+        updated_at: new Date().toISOString(),
+      };
+      if (it.id) {
+        const { error } = await sb.from("mes_set_items").update(payload).eq("id", it.id);
+        if (error) throw error;
+      } else {
+        const { error } = await sb.from("mes_set_items").insert(payload);
+        if (error) throw error;
+      }
+    }
+    state.ganapEdit = false;
+    state.ganapDraft = null;
+    state.ganapDeletedIds = [];
+    await ensureGanapLoaded(true);
+    renderGanap();
+  } catch (err) {
+    alert("저장 실패: " + (err.message || err));
+  } finally {
+    $("btnGanapSave").disabled = false;
+  }
+});
+
+$("btnGanapDeleteSet").addEventListener("click", async () => {
+  const setCd = state.ganapSelected;
+  if (!setCd || !state.isEditor) return;
+  if (!confirm(`가납SET [${setCd}]와 구성 품목을 삭제할까요?`)) return;
+  const { error } = await sb.from("mes_sets").delete().eq("set_cd", setCd);
+  if (error) {
+    alert("삭제 실패: " + error.message);
+    return;
+  }
+  state.ganapSelected = null;
+  state.ganapEdit = false;
+  await ensureGanapLoaded(true);
+  renderGanap();
+});
+
+$("btnGanapNewSet").addEventListener("click", () => {
+  if (!state.isEditor) return;
+  $("ganapNewSetCd").value = "";
+  $("ganapNewSetNm").value = "";
+  $("ganapNewItemTypeNm").value = "의료기기";
+  $("ganapNewLenL").value = "";
+  $("ganapNewLenM").value = "";
+  $("ganapNewLenS").value = "";
+  $("ganapNewMonthAv").value = "무제한";
+  $("ganapNewApply").value = "";
+  $("ganapNewEnd").value = "";
+  $("ganapNewRemark").value = "";
+  $("ganapSetError").classList.add("hidden");
+  openModal("ganapSetModal");
+});
+
+$("ganapSetForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("ganapSetError").classList.add("hidden");
+  const set_cd = $("ganapNewSetCd").value.trim();
+  const set_nm = $("ganapNewSetNm").value.trim();
+  if (!set_cd || !set_nm) {
+    $("ganapSetError").textContent = "SET코드와 SET명을 입력하세요.";
+    $("ganapSetError").classList.remove("hidden");
+    return;
+  }
+  if (state.ganapSets.some((s) => s.set_cd === set_cd)) {
+    $("ganapSetError").textContent = "이미 등록된 SET코드입니다.";
+    $("ganapSetError").classList.remove("hidden");
+    return;
+  }
+  const maxOrder = state.ganapSets.reduce((m, s) => Math.max(m, s.sort_order || 0), 0);
+  const { error } = await sb.from("mes_sets").insert({
+    set_cd,
+    set_nm,
+    item_type: "",
+    item_type_nm: $("ganapNewItemTypeNm").value.trim(),
+    len_l: "",
+    len_l_nm: $("ganapNewLenL").value.trim(),
+    len_m: "",
+    len_m_nm: $("ganapNewLenM").value.trim(),
+    len_s: "",
+    len_s_nm: $("ganapNewLenS").value.trim(),
+    month_av_count: "0",
+    month_av_nm: $("ganapNewMonthAv").value.trim(),
+    prd_count: 0,
+    apply_date: $("ganapNewApply").value.trim(),
+    end_date: $("ganapNewEnd").value.trim(),
+    remark: $("ganapNewRemark").value.trim(),
+    sort_order: maxOrder + 1,
+  });
+  if (error) {
+    $("ganapSetError").textContent = "등록 실패: " + error.message;
+    $("ganapSetError").classList.remove("hidden");
+    return;
+  }
+  closeModal("ganapSetModal");
+  await ensureGanapLoaded(true);
+  state.ganapSelected = set_cd;
+  state.ganapEdit = true;
+  state.ganapDeletedIds = [];
+  state.ganapDraft = [];
+  renderGanap();
+});
+
+function wireGanapFilter() {
+  const map = [
+    ["ganapQ", "q"],
+    ["ganapItemCode", "itemCode"],
+    ["ganapItemName", "itemName"],
+    ["ganapItemSpec", "itemSpec"],
+  ];
+  map.forEach(([id, key]) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("input", () => {
+      state.ganapFilter[key] = el.value;
+      renderGanap();
+    });
+  });
+  const selMap = [
+    ["ganapLenL", "l"],
+    ["ganapLenM", "m"],
+    ["ganapLenS", "s"],
+  ];
+  selMap.forEach(([id, key]) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("change", () => {
+      state.ganapFilter[key] = el.value;
+      renderGanap();
+    });
+  });
+  $("btnGanapReset").addEventListener("click", () => {
+    state.ganapFilter = { q: "", itemCode: "", itemName: "", itemSpec: "", l: "", m: "", s: "" };
+    ["ganapQ", "ganapItemCode", "ganapItemName", "ganapItemSpec"].forEach((id) => {
+      if ($(id)) $(id).value = "";
+    });
+    ["ganapLenL", "ganapLenM", "ganapLenS"].forEach((id) => {
+      if ($(id)) $(id).value = "";
+    });
+    renderGanap();
+  });
+}
+
 function filterBySearch(rows, keys) {
   const q = state.search.trim().toLowerCase();
   if (!q) return rows;
@@ -568,6 +959,13 @@ function render() {
   document.querySelectorAll(".subtab").forEach((b) => {
     b.classList.toggle("active", b.dataset.rtab === state.removeSubtab);
   });
+
+  const isGanapTab = state.tab === "ganap";
+  $("mainTableWrap").classList.toggle("hidden", isGanapTab);
+  $("ganapTab").classList.toggle("hidden", !isGanapTab);
+  if (isGanapTab) {
+    ensureGanapLoaded().then(renderGanap);
+  }
 
   updateToolbarVisibility();
   updateBulkBar();
@@ -1751,7 +2149,41 @@ $("btnExportExcel").addEventListener("click", () => {
   const wb = XLSX.utils.book_new();
   let filename = `세트수불_${today}.xlsx`;
 
-  if (state.tab === "available") {
+  if (state.tab === "ganap") {
+    const sets = filteredGanapSets();
+    const setData = sets.map((s, i) => ({
+      번호: i + 1,
+      SET코드: s.set_cd,
+      SET명: s.set_nm,
+      품목유형: s.item_type_nm || s.item_type || "",
+      대분류: s.len_l_nm || "",
+      중분류: s.len_m_nm || "",
+      소분류: s.len_s_nm || "",
+      월단기횟수: s.month_av_nm || s.month_av_count || "",
+      품목수: s.prd_count ?? 0,
+      적용일자: s.apply_date || "",
+      종료일자: s.end_date || "",
+      비고: s.remark || "",
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(setData), "가납SET목록");
+    const sel = state.ganapSets.find((x) => x.set_cd === state.ganapSelected);
+    if (sel) {
+      const items = ganapItemsOf(sel.set_cd).map((it, i) => ({
+        순번: i + 1,
+        품번: it.item_cd || "",
+        품목명: it.item_nm || "",
+        규격: it.item_size || "",
+        단위: it.item_unit || "",
+        기본수량: it.ba_quant ?? 0,
+        보험코드: it.ins_code || "",
+        보험수가: it.ins_medical_charge ?? 0,
+        소모품: String(it.expendable || "") === "1" ? "예" : "",
+      }));
+      const sheetName = ("SET구성_" + sel.set_cd).replace(/[\\\/\?\*\[\]:]/g, "_").slice(0, 31);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(items), sheetName);
+    }
+    filename = `가납SET관리_${today}.xlsx`;
+  } else if (state.tab === "available") {
     const data = filterBySearch(availableSets, ["name", "lastPartner", "note"]).map((s, i) => ({
       번호: i + 1,
       세트명: s.name,
@@ -1863,6 +2295,7 @@ attachAutocomplete($("removeTxPartner"), $("removeTxPartnerAcList"), getPartnerS
 
 // Init
 (async function init() {
+  wireGanapFilter();
   await refreshAuth();
   await loadData();
 })();

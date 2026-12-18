@@ -695,3 +695,112 @@ tr.has-partner-accent td:first-child {
   font-size: 12px;
   color: var(--text);
 }
+
+/* 가납SET 관리 tab */
+.ganap-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.ganap-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+.ganap-fl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ganap-fl input,
+.ganap-fl select {
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 8px;
+  font-size: 12px;
+  background: #fff;
+  color: var(--text);
+  min-width: 140px;
+}
+.ganap-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 14px;
+  align-items: start;
+}
+.ganap-list-wrap { max-height: 72vh; overflow: auto; }
+.ganap-set-table tbody tr { cursor: pointer; }
+.ganap-set-table tbody tr:hover { background: #eff6ff; }
+.ganap-set-table tbody tr.ganap-selected { background: #dbeafe; }
+.ganap-right { min-width: 0; }
+.ganap-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-end;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f8fafc;
+  margin-bottom: 10px;
+}
+.ganap-df {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ganap-df input {
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0 6px;
+  font-size: 12px;
+  background: #fff;
+  color: var(--text);
+  min-width: 130px;
+}
+.ganap-df input[readonly] { background: #f1f5f9; }
+.ganap-df-wide { flex: 1 1 220px; }
+.ganap-detail-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+}
+.ganap-item-wrap { max-height: 56vh; overflow: auto; }
+.ganap-item-table td { padding: 3px 4px; font-size: 12px; }
+.ganap-item-table input {
+  height: 28px;
+  width: 100%;
+  min-width: 60px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0 5px;
+  font-size: 11px;
+  background: #fff;
+}
+.ganap-footer {
+  display: flex;
+  gap: 20px;
+  justify-content: flex-end;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 4px;
+  color: var(--text);
+}
+@media (max-width: 1100px) {
+  .ganap-split { grid-template-columns: 1fr; }
+}
