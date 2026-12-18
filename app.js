@@ -351,7 +351,7 @@ function render() {
         (item, idx) => `<tr>
         <td>${idx + 1}</td>
         <td><strong>${escapeHtml(item.name)}</strong></td>
-        <td><strong>${item.qty}개</strong></td>
+        <td><strong>${item.base_stock ?? 0}개</strong></td>
         <td>${escapeHtml(item.note || "-")}</td>
         ${
           state.isEditor
@@ -685,7 +685,7 @@ window.openRemoveTxModal = function (itemId = null, txType = "OUT") {
   $("removeTxItemId").innerHTML = state.removeSets
     .map(
       (r) =>
-        `<option value="${r.id}" ${r.id === itemId ? "selected" : ""}>${escapeHtml(r.name)} (현재 ${r.qty}개)</option>`
+        `<option value="${r.id}" ${r.id === itemId ? "selected" : ""}>${escapeHtml(r.name)} (현재 ${r.base_stock ?? 0}개)</option>`
     )
     .join("");
   document.querySelectorAll('input[name="removeTxType"]').forEach((el) => {
@@ -724,13 +724,14 @@ $("removeTxForm").addEventListener("submit", async (e) => {
     $("removeTxError").classList.remove("hidden");
     return;
   }
-  if (tx_type === "OUT" && qty > item.qty) {
-    $("removeTxError").textContent = `현재 재고(${item.qty}개)보다 많이 출고할 수 없습니다.`;
+  const currentStock = item.base_stock ?? 0;
+  if (tx_type === "OUT" && qty > currentStock) {
+    $("removeTxError").textContent = `현재 재고(${currentStock}개)보다 많이 출고할 수 없습니다.`;
     $("removeTxError").classList.remove("hidden");
     return;
   }
 
-  const nextQty = tx_type === "IN" ? item.qty + qty : item.qty - qty;
+  const nextQty = tx_type === "IN" ? currentStock + qty : currentStock - qty;
   const { error: logErr } = await sb.from("remove_set_logs").insert({
     remove_set_id,
     tx_type,
@@ -748,7 +749,7 @@ $("removeTxForm").addEventListener("submit", async (e) => {
 
   const { error: updErr } = await sb
     .from("remove_sets")
-    .update({ qty: nextQty })
+    .update({ base_stock: nextQty, updated_at: new Date().toISOString() })
     .eq("id", remove_set_id);
   if (updErr) {
     $("removeTxError").textContent = "재고 반영 실패: " + updErr.message;
@@ -768,13 +769,14 @@ window.cancelRemoveTx = async function (logId) {
   if (!confirm(`[${item.name}] ${log.tx_date} ${actionLabel} ${log.qty}개 내역을 취소하고 재고를 되돌릴까요?`)) {
     return;
   }
-  const restoredQty = log.tx_type === "IN" ? Math.max(0, item.qty - log.qty) : item.qty + log.qty;
+  const currentStock = item.base_stock ?? 0;
+  const restoredQty = log.tx_type === "IN" ? Math.max(0, currentStock - log.qty) : currentStock + log.qty;
   const { error: delErr } = await sb.from("remove_set_logs").delete().eq("id", logId);
   if (delErr) {
     alert("취소 실패: " + delErr.message);
     return;
   }
-  await sb.from("remove_sets").update({ qty: restoredQty }).eq("id", item.id);
+  await sb.from("remove_sets").update({ base_stock: restoredQty, updated_at: new Date().toISOString() }).eq("id", item.id);
   await loadData();
 };
 
@@ -791,10 +793,9 @@ $("removeItemForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("removeItemError").classList.add("hidden");
   const name = $("newRemoveName").value.trim();
-  const qty = parseInt($("newRemoveQty").value, 10) || 0;
-  const note = $("newRemoveNote").value.trim();
+  const base_stock = parseInt($("newRemoveQty").value, 10) || 0;
   const maxOrder = state.removeSets.reduce((m, s) => Math.max(m, s.sort_order || 0), 0);
-  const { error } = await sb.from("remove_sets").insert({ name, qty, note, sort_order: maxOrder + 1 });
+  const { error } = await sb.from("remove_sets").insert({ name, base_stock, sort_order: maxOrder + 1 });
   if (error) {
     $("removeItemError").textContent = "추가 실패: " + error.message;
     $("removeItemError").classList.remove("hidden");
@@ -990,7 +991,7 @@ $("btnExportExcel").addEventListener("click", () => {
     const stockData = filterBySearch(state.removeSets, ["name", "note"]).map((item, i) => ({
       번호: i + 1,
       품목명: item.name,
-      현재수량: item.qty,
+      현재수량: item.base_stock ?? 0,
       비고: item.note || "",
     }));
     const logData = state.removeLogs.map((l) => ({
