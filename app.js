@@ -1214,6 +1214,10 @@ window.openRemoveComposition = async function (removeSetId) {
   body.innerHTML = `<div class="empty-state">구성을 불러오는 중...</div>`;
   openModal("removeCompModal");
   await ensureGanapLoaded();
+  if (item && item.name === COMMON_HANDLE_NAME) {
+    body.innerHTML = `<div class="return-info-box"><strong>${COMMON_HANDLE_CODE}</strong><span>Screw Driver Handle</span><span class="muted-text">공용 기구 · 현재 재고 ${item.base_stock ?? 0}개</span></div><div class="empty-state">구성에 IS08-01이 포함된 리무브세트가 출고되면 자동으로 함께 출고되고, 반납 시 자동으로 돌아옵니다.</div>`;
+    return;
+  }
   const setCd = item ? REMOVE_SET_MAP[item.name] : null;
   const set = setCd ? state.ganapSets.find((x) => x.set_cd === setCd) : null;
   if (!set) {
@@ -1761,6 +1765,47 @@ $("setForm").addEventListener("submit", async (e) => {
   await loadData();
 });
 
+
+// 공용 기구 Screw Driver Handle (IS08-01) 자동 출고/반납 연동
+const COMMON_HANDLE_NAME = "Screw Driver Handle";
+const COMMON_HANDLE_CODE = "IS08-01";
+async function compositionHasCommonHandle(item) {
+  if (!item || item.name === COMMON_HANDLE_NAME) return false;
+  await ensureGanapLoaded();
+  const setCd = REMOVE_SET_MAP[item.name];
+  if (!setCd) return false;
+  return ganapItemsOf(setCd).some((it) => String(it.item_cd || "").trim().toUpperCase() === COMMON_HANDLE_CODE);
+}
+function commonHandleItem() {
+  return state.removeSets.find((r) => r.name === COMMON_HANDLE_NAME) || null;
+}
+async function autoHandleOut(parentItem, qty, partner_name, tx_date, worker_name) {
+  const handle = commonHandleItem();
+  if (!handle) return;
+  await sb.from("remove_set_logs").insert({
+    remove_set_id: handle.id, tx_type: "OUT", qty, partner_name, tx_date,
+    note: `자동 출고 (${parentItem.name} 출고 연동, ${COMMON_HANDLE_CODE})`,
+    worker_name, in_worker: "", in_date: null, created_by: state.user?.email || "",
+  });
+  await sb.from("remove_sets")
+    .update({ base_stock: Math.max(0, (handle.base_stock ?? 0) - qty), updated_at: new Date().toISOString() })
+    .eq("id", handle.id);
+}
+async function autoHandleReturn(parentItem, qty, partner_name, in_date, in_worker) {
+  const handle = commonHandleItem();
+  if (!handle) return;
+  const autoLog = state.removeLogs.find((l) =>
+    l.remove_set_id === handle.id && l.tx_type === "OUT" && !l.in_date &&
+    String(l.note || "").includes(parentItem.name) &&
+    (l.partner_name || "") === (partner_name || ""));
+  if (autoLog) {
+    await sb.from("remove_set_logs").update({ in_date, in_worker }).eq("id", autoLog.id);
+  }
+  await sb.from("remove_sets")
+    .update({ base_stock: (handle.base_stock ?? 0) + qty, updated_at: new Date().toISOString() })
+    .eq("id", handle.id);
+}
+
 // Remove set 입출고
 window.openRemoveTxModal = function (itemId = null, txType = "OUT") {
   $("removeTxItemId").innerHTML = state.removeSets
@@ -1814,6 +1859,15 @@ $("removeTxForm").addEventListener("submit", async (e) => {
     return;
   }
 
+  const hasHandle = tx_type === "OUT" ? await compositionHasCommonHandle(item) : false;
+  if (hasHandle) {
+    const handle = commonHandleItem();
+    if (!handle || (handle.base_stock ?? 0) < qty) {
+      $("removeTxError").textContent = `Screw Driver Handle(${COMMON_HANDLE_CODE}) 재고가 부족합니다. 현재 ${handle?.base_stock ?? 0}개`;
+      $("removeTxError").classList.remove("hidden");
+      return;
+    }
+  }
   const nextQty = tx_type === "IN" ? currentStock + qty : currentStock - qty;
   const { error: logErr } = await sb.from("remove_set_logs").insert({
     remove_set_id,
@@ -1843,6 +1897,7 @@ $("removeTxForm").addEventListener("submit", async (e) => {
     return;
   }
 
+  if (hasHandle) await autoHandleOut(item, qty, partner_name, tx_date, worker_name);
   closeModal("removeTxModal");
   await loadData();
 });
@@ -1870,6 +1925,9 @@ window.cancelRemoveTx = async function (logId) {
   if (delErr) {
     alert("취소 실패: " + delErr.message);
     return;
+  }
+  if (isActiveOut && await compositionHasCommonHandle(item)) {
+    await autoHandleReturn(item, log.qty, log.partner_name, todayStr(), defaultWorkerName());
   }
   if (restoredQty !== currentStock) {
     const { error: updErr } = await sb
@@ -2025,6 +2083,9 @@ $("removeReturnForm").addEventListener("submit", async (e) => {
       $("removeReturnError").classList.remove("hidden");
       return;
     }
+  }
+  if (item && await compositionHasCommonHandle(item)) {
+    await autoHandleReturn(item, log.qty, log.partner_name, in_date, in_worker);
   }
   closeModal("removeReturnModal");
   await loadData();
