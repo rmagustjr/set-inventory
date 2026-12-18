@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>세트 제품 수불 관리</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-icon">📦</span>
+        <div>
+          <h1>세트 제품 수불 관리</h1>
+          <p class="subtitle">대여가능 · 대여중 · 7일 이상 장기대여 · 이전 대여 이력</p>
+        </div>
+      </div>
+      <div class="auth-bar">
+        <span id="roleBadge" class="badge badge-readonly">읽기 전용</span>
+        <button id="btnManageEditors" class="btn btn-ghost hidden" type="button">권한 관리</button>
+        <button id="btnAuth" class="btn btn-outline" type="button">입력자 로그인</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="stats-grid">
+      <button class="stat-card stat-green" data-tab="available" type="button">
+        <span class="stat-label">대여가능 세트</span>
+        <strong id="countAvailable" class="stat-value">-</strong>
+      </button>
+      <button class="stat-card stat-blue" data-tab="rented" type="button">
+        <span class="stat-label">대여중인 세트</span>
+        <strong id="countRented" class="stat-value">-</strong>
+      </button>
+      <button class="stat-card stat-red" data-tab="overdue" type="button">
+        <span class="stat-label">대여 7일 이상</span>
+        <strong id="countOverdue" class="stat-value">-</strong>
+      </button>
+      <button class="stat-card stat-gray" data-tab="history" type="button">
+        <span class="stat-label">이전 대여 이력</span>
+        <strong id="countHistory" class="stat-value">-</strong>
+      </button>
+    </section>
+
+    <section class="toolbar">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="available" type="button">대여가능 세트</button>
+        <button class="tab" data-tab="rented" type="button">대여중인 세트</button>
+        <button class="tab" data-tab="overdue" type="button">7일 이상 세트</button>
+        <button class="tab" data-tab="history" type="button">이전 대여 이력</button>
+        <button class="tab" data-tab="remove" type="button">리무브세트</button>
+      </div>
+      <div class="actions">
+        <input id="searchInput" class="search-input" type="search" placeholder="세트명 또는 거래처 검색..." />
+        <button id="btnNewRental" class="btn btn-primary editor-only hidden" type="button">+ 출고 등록</button>
+        <button id="btnNewSet" class="btn btn-outline editor-only hidden" type="button">+ 세트 추가</button>
+        <button id="btnExportExcel" class="btn btn-excel" type="button">엑셀 다운로드</button>
+      </div>
+    </section>
+
+    <section class="table-wrap">
+      <div id="loadingBar" class="loading-bar">데이터를 불러오는 중...</div>
+      <table id="dataTable" class="data-table">
+        <thead id="tableHead"></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+      <div id="emptyState" class="empty-state hidden">표시할 항목이 없습니다.</div>
+    </section>
+  </main>
+
+  <!-- 로그인 모달 -->
+  <div id="authModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>입력자 로그인</h2>
+        <button class="modal-close" data-close="authModal" type="button">&times;</button>
+      </div>
+      <p class="modal-desc">메인 입력자(4명)로 등록된 이메일만 출고·입고·수정이 가능합니다. 처음 이용하시면 아래 '최초 가입'으로 비밀번호를 설정하세요.</p>
+      <form id="authForm">
+        <label class="field">
+          <span>이메일</span>
+          <input id="authEmail" type="email" required placeholder="name@example.com" />
+        </label>
+        <label class="field">
+          <span>비밀번호</span>
+          <input id="authPassword" type="password" required minlength="6" placeholder="6자 이상" />
+        </label>
+        <div id="authError" class="error-text hidden"></div>
+        <div class="modal-footer">
+          <button id="btnSignUp" class="btn btn-ghost" type="button">최초 가입</button>
+          <button class="btn btn-primary" type="submit">로그인</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 출고(대여) 등록 모달 -->
+  <div id="rentalModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="rentalModalTitle">출고(대여) 등록</h2>
+        <button class="modal-close" data-close="rentalModal" type="button">&times;</button>
+      </div>
+      <form id="rentalForm">
+        <input id="rentalId" type="hidden" />
+        <label class="field">
+          <span>세트명</span>
+          <select id="rentalSetId" required></select>
+        </label>
+        <label class="field">
+          <span>거래처 / 병원명</span>
+          <input id="rentalPartner" type="text" required placeholder="예: 마디탄탄" />
+        </label>
+        <label class="field">
+          <span>출고일</span>
+          <input id="rentalOutDate" type="date" required />
+        </label>
+        <label class="field">
+          <span>입고일 (반납 완료 시 입력, 대여중이면 비워두기)</span>
+          <input id="rentalInDate" type="date" />
+        </label>
+        <label class="field">
+          <span>비고</span>
+          <input id="rentalMemo" type="text" placeholder="선택 입력" />
+        </label>
+        <div id="rentalError" class="error-text hidden"></div>
+        <div class="modal-footer">
+          <button id="btnDeleteRental" class="btn btn-danger hidden" type="button">삭제</button>
+          <button class="btn btn-ghost" data-close="rentalModal" type="button">취소</button>
+          <button class="btn btn-primary" type="submit">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 새 세트 추가 모달 -->
+  <div id="setModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>새 세트 추가</h2>
+        <button class="modal-close" data-close="setModal" type="button">&times;</button>
+      </div>
+      <form id="setForm">
+        <label class="field">
+          <span>세트명</span>
+          <input id="newSetName" type="text" required placeholder="예: 4.0CCS-4" />
+        </label>
+        <label class="field">
+          <span>비고</span>
+          <input id="newSetNote" type="text" placeholder="선택 입력" />
+        </label>
+        <div id="setError" class="error-text hidden"></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" data-close="setModal" type="button">취소</button>
+          <button class="btn btn-primary" type="submit">추가</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 입력 권한(4명) 관리 모달 -->
+  <div id="editorsModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>입력 권한자 관리 (메인 4명)</h2>
+        <button class="modal-close" data-close="editorsModal" type="button">&times;</button>
+      </div>
+      <p class="modal-desc">여기에 등록된 이메일 계정만 입력·수정할 수 있습니다. (최대 4명 권장)</p>
+      <ul id="editorsList" class="editors-list"></ul>
+      <form id="editorForm" class="inline-form">
+        <input id="editorEmail" type="email" required placeholder="이메일" />
+        <input id="editorName" type="text" required placeholder="이름" />
+        <button class="btn btn-primary" type="submit">추가</button>
+      </form>
+      <div id="editorError" class="error-text hidden"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
