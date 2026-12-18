@@ -514,7 +514,16 @@ function getComputedViews() {
   }
 
   const rentedList = [...activeRentals].sort((a, b) => a.out_date.localeCompare(b.out_date));
-  const overdueList = rentedList.filter((r) => r.days >= 7);
+  const removeOverdue = state.removeLogs
+    .filter((l) => l.tx_type === "OUT" && !l.in_date && diffDays(l.tx_date) >= 7)
+    .map((l) => ({
+      id: l.id, isRemove: true,
+      setName: `${state.removeSets.find((x) => x.id === l.remove_set_id)?.name || "(삭제된 품목)"} (리무브)`,
+      partner_name: l.partner_name, out_date: l.tx_date, out_worker: l.worker_name,
+      days: diffDays(l.tx_date), memo: l.note,
+    }));
+  const overdueList = [...rentedList.filter((r) => r.days >= 7), ...removeOverdue]
+    .sort((a, b) => String(a.out_date).localeCompare(String(b.out_date)));
 
   return { availableSets, rentedList, overdueList, pastRentals };
 }
@@ -1085,8 +1094,10 @@ document.querySelectorAll(".tab").forEach((t) => {
           ${
             state.isEditor
               ? `<td>
-                  <button class="btn btn-sm btn-outline" onclick="openReturnModal('${r.id}')">반납</button>
-                  <button class="btn btn-sm btn-ghost" onclick="openEditRental('${r.id}')">수정</button>
+                  ${r.isRemove
+                    ? `<button class="btn btn-sm btn-outline" onclick="openRemoveReturnModal('${r.id}')">반납</button>`
+                    : `<button class="btn btn-sm btn-outline" onclick="openReturnModal('${r.id}')">반납</button>
+                  <button class="btn btn-sm btn-ghost" onclick="openEditRental('${r.id}')">수정</button>`}
                 </td>`
               : ""
           }
