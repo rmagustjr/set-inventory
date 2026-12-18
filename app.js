@@ -1136,7 +1136,17 @@ document.querySelectorAll(".tab").forEach((t) => {
   } else if (state.tab === "remove") {
     if (!state.ganapLoaded) ensureGanapLoaded().then(() => { if (state.tab === "remove") render(); });
     const sub = state.removeSubtab;
-    if (sub === "rented") {
+    if (sub === "manage") {
+      rows = filterBySearch(state.removeSets, ["name", "note"]);
+      thead.innerHTML = `<tr><th>번호</th><th>품목명</th><th>재고 수량</th><th>비고</th><th>작업</th></tr>`;
+      tbody.innerHTML = rows.map((item, idx) => `<tr>
+          <td>${idx + 1}</td>
+          <td><input type="text" id="remName-${item.id}" value="${escapeHtml(item.name)}" style="width:100%;min-width:140px" /></td>
+          <td><input type="number" min="0" id="remStock-${item.id}" value="${item.base_stock ?? 0}" style="width:80px" /></td>
+          <td><input type="text" id="remNote-${item.id}" value="${escapeHtml(item.note || "")}" style="width:100%;min-width:100px" /></td>
+          <td><button class="btn btn-sm btn-primary" onclick="saveRemoveItem('${item.id}')">저장</button></td>
+        </tr>`).join("");
+    } else if (sub === "rented") {
       rows = filterBySearch(remViews.activeOut, ["itemName", "partner_name", "worker_name", "note"]);
       thead.innerHTML = `<tr>
         <th>번호</th><th>품목명</th><th>거래처 / 병원</th><th>출고일</th><th>경과일</th><th>대여 수량</th><th>작업자</th><th>비고</th>
@@ -1860,6 +1870,20 @@ async function autoHandleReturn(parentItem, qty, partner_name, in_date, in_worke
     .update({ base_stock: (handle.base_stock ?? 0) + qty, updated_at: new Date().toISOString() })
     .eq("id", handle.id);
 }
+
+
+window.saveRemoveItem = async function (id) {
+  const name = document.getElementById(`remName-${id}`)?.value.trim();
+  const base_stock = parseInt(document.getElementById(`remStock-${id}`)?.value, 10);
+  const note = document.getElementById(`remNote-${id}`)?.value.trim() || "";
+  if (!name) { alert("품목명을 입력하세요."); return; }
+  if (Number.isNaN(base_stock) || base_stock < 0) { alert("재고 수량은 0 이상이어야 합니다."); return; }
+  const { error } = await sb.from("remove_sets")
+    .update({ name, base_stock, note, updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) { alert("저장 실패: " + error.message); return; }
+  await loadData();
+  alert("저장됐어요.");
+};
 
 // Remove set 입출고
 window.openRemoveTxModal = function (itemId = null, txType = "OUT") {
