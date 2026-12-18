@@ -15,12 +15,12 @@
         <span class="brand-icon">📦</span>
         <div>
           <h1>세트 제품 수불 관리</h1>
-          <p class="subtitle">대여가능 · 대여중 · 7일 이상 장기대여 · 이전 대여 이력</p>
+          <p class="subtitle">대여가능 · 대여중 · 7일 이상 장기대여 · 이전 대여 이력 · 리무브세트</p>
         </div>
       </div>
       <div class="auth-bar">
         <span id="roleBadge" class="badge badge-readonly">읽기 전용</span>
-        <button id="btnManageEditors" class="btn btn-ghost hidden" type="button">권한 관리</button>
+        <button id="btnAdminPanel" class="btn btn-outline admin-only hidden" type="button">관리자 · 계정 관리</button>
         <button id="btnAuth" class="btn btn-outline" type="button">입력자 로그인</button>
       </div>
     </div>
@@ -56,9 +56,19 @@
       </div>
       <div class="actions">
         <input id="searchInput" class="search-input" type="search" placeholder="세트명 또는 거래처 검색..." />
-        <button id="btnNewRental" class="btn btn-primary editor-only hidden" type="button">+ 출고 등록</button>
-        <button id="btnNewSet" class="btn btn-outline editor-only hidden" type="button">+ 세트 추가</button>
+        <button id="btnNewRental" class="btn btn-primary editor-only set-tab-only hidden" type="button">+ 출고 등록</button>
+        <button id="btnNewSet" class="btn btn-outline editor-only set-tab-only hidden" type="button">+ 세트 추가</button>
+        <button id="btnNewRemoveTx" class="btn btn-primary editor-only remove-tab-only hidden" type="button">+ 입출고 등록</button>
+        <button id="btnNewRemoveItem" class="btn btn-outline editor-only remove-tab-only hidden" type="button">+ 품목 추가</button>
         <button id="btnExportExcel" class="btn btn-excel" type="button">엑셀 다운로드</button>
+      </div>
+    </section>
+
+    <section id="bulkBar" class="bulk-bar hidden">
+      <span id="bulkCountText" class="bulk-text">0개 선택됨</span>
+      <div class="bulk-actions">
+        <button id="btnBulkOut" class="btn btn-sm btn-primary" type="button">선택 세트 일괄 출고</button>
+        <button id="btnBulkClear" class="btn btn-sm btn-outline" type="button">선택 해제</button>
       </div>
     </section>
 
@@ -70,7 +80,34 @@
       </table>
       <div id="emptyState" class="empty-state hidden">표시할 항목이 없습니다.</div>
     </section>
+
+    <section id="removeLogsSection" class="sub-section hidden">
+      <div class="sub-header">
+        <h2>리무브세트 입출고 이력</h2>
+        <span id="removeLogsCount" class="muted-text">0건</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>일자</th>
+              <th>구분</th>
+              <th>품목명</th>
+              <th>수량</th>
+              <th>거래처 / 병원</th>
+              <th>비고</th>
+              <th>처리자</th>
+              <th class="editor-only hidden">작업</th>
+            </tr>
+          </thead>
+          <tbody id="removeLogsBody"></tbody>
+        </table>
+        <div id="removeLogsEmpty" class="empty-state hidden">입출고 이력이 없습니다.</div>
+      </div>
+    </section>
   </main>
+
+  <datalist id="partnerDatalist"></datalist>
 
   <!-- 로그인 모달 -->
   <div id="authModal" class="modal hidden">
@@ -80,7 +117,7 @@
         <h2>입력자 로그인</h2>
         <button class="modal-close" data-close="authModal" type="button">&times;</button>
       </div>
-      <p class="modal-desc">메인 입력자(4명)로 등록된 이메일만 출고·입고·수정이 가능합니다. 처음 이용하시면 아래 '최초 가입'으로 비밀번호를 설정하세요.</p>
+      <p class="modal-desc">관리자가 생성·허용한 이메일 계정으로 로그인하면 출고·입고·수정이 가능합니다. 처음 이용하시면 아래 '최초 가입'으로 비밀번호를 설정할 수도 있습니다.</p>
       <form id="authForm">
         <label class="field">
           <span>이메일</span>
@@ -99,7 +136,7 @@
     </div>
   </div>
 
-  <!-- 출고(대여) 등록 모달 -->
+  <!-- 출고(대여) 등록 모달 (단일 / 다중 일괄 지원) -->
   <div id="rentalModal" class="modal hidden">
     <div class="modal-backdrop"></div>
     <div class="modal-card">
@@ -109,19 +146,23 @@
       </div>
       <form id="rentalForm">
         <input id="rentalId" type="hidden" />
-        <label class="field">
+        <div id="rentalSingleSetField" class="field">
           <span>세트명</span>
-          <select id="rentalSetId" required></select>
-        </label>
+          <select id="rentalSetId"></select>
+        </div>
+        <div id="rentalBulkSetsField" class="field hidden">
+          <span>선택된 세트 (<strong id="rentalBulkCount">0</strong>개)</span>
+          <div id="rentalBulkTags" class="tag-list"></div>
+        </div>
         <label class="field">
           <span>거래처 / 병원명</span>
-          <input id="rentalPartner" type="text" required placeholder="예: 마디탄탄" />
+          <input id="rentalPartner" type="text" list="partnerDatalist" required placeholder="예: 마디탄탄, 굿메디칼" />
         </label>
         <label class="field">
           <span>출고일</span>
           <input id="rentalOutDate" type="date" required />
         </label>
-        <label class="field">
+        <label id="rentalInDateField" class="field">
           <span>입고일 (반납 완료 시 입력, 대여중이면 비워두기)</span>
           <input id="rentalInDate" type="date" />
         </label>
@@ -165,22 +206,141 @@
     </div>
   </div>
 
-  <!-- 입력 권한(4명) 관리 모달 -->
-  <div id="editorsModal" class="modal hidden">
+  <!-- 리무브세트 입출고 수불 모달 -->
+  <div id="removeTxModal" class="modal hidden">
     <div class="modal-backdrop"></div>
     <div class="modal-card">
       <div class="modal-header">
-        <h2>입력 권한자 관리 (메인 4명)</h2>
-        <button class="modal-close" data-close="editorsModal" type="button">&times;</button>
+        <h2 id="removeTxTitle">리무브세트 입출고 등록</h2>
+        <button class="modal-close" data-close="removeTxModal" type="button">&times;</button>
       </div>
-      <p class="modal-desc">여기에 등록된 이메일 계정만 입력·수정할 수 있습니다. (최대 4명 권장)</p>
-      <ul id="editorsList" class="editors-list"></ul>
-      <form id="editorForm" class="inline-form">
-        <input id="editorEmail" type="email" required placeholder="이메일" />
-        <input id="editorName" type="text" required placeholder="이름" />
-        <button class="btn btn-primary" type="submit">추가</button>
+      <form id="removeTxForm">
+        <label class="field">
+          <span>품목명</span>
+          <select id="removeTxItemId" required></select>
+        </label>
+        <div class="field">
+          <span>수불 구분</span>
+          <div class="segmented">
+            <label class="seg-option">
+              <input type="radio" name="removeTxType" value="OUT" checked />
+              <span>출고 (-)</span>
+            </label>
+            <label class="seg-option">
+              <input type="radio" name="removeTxType" value="IN" />
+              <span>입고 (+)</span>
+            </label>
+          </div>
+        </div>
+        <label class="field">
+          <span>수량</span>
+          <input id="removeTxQty" type="number" min="1" value="1" required />
+        </label>
+        <label class="field">
+          <span>거래처 / 병원명</span>
+          <input id="removeTxPartner" type="text" list="partnerDatalist" placeholder="예: 마디탄탄 (입고 시 사유 또는 반납처)" />
+        </label>
+        <label class="field">
+          <span>일자</span>
+          <input id="removeTxDate" type="date" required />
+        </label>
+        <label class="field">
+          <span>비고</span>
+          <input id="removeTxNote" type="text" placeholder="선택 입력" />
+        </label>
+        <div id="removeTxError" class="error-text hidden"></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" data-close="removeTxModal" type="button">취소</button>
+          <button class="btn btn-primary" type="submit">저장</button>
+        </div>
       </form>
-      <div id="editorError" class="error-text hidden"></div>
+    </div>
+  </div>
+
+  <!-- 리무브세트 새 품목 추가 모달 -->
+  <div id="removeItemModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>리무브세트 품목 추가</h2>
+        <button class="modal-close" data-close="removeItemModal" type="button">&times;</button>
+      </div>
+      <form id="removeItemForm">
+        <label class="field">
+          <span>품목명</span>
+          <input id="newRemoveName" type="text" required placeholder="예: NEW REMOVE SET" />
+        </label>
+        <label class="field">
+          <span>초기 수량</span>
+          <input id="newRemoveQty" type="number" min="0" value="0" required />
+        </label>
+        <label class="field">
+          <span>비고</span>
+          <input id="newRemoveNote" type="text" placeholder="선택 입력" />
+        </label>
+        <div id="removeItemError" class="error-text hidden"></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" data-close="removeItemModal" type="button">취소</button>
+          <button class="btn btn-primary" type="submit">추가</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 관리자 · 계정 생성/권한 관리 모달 -->
+  <div id="adminModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2>관리자 · 아이디 생성 및 권한 관리</h2>
+        <button class="modal-close" data-close="adminModal" type="button">&times;</button>
+      </div>
+      <p class="modal-desc">관리자(<code>rmagustjr@gmail.com</code>)만 계정을 생성·관리할 수 있습니다. 여기서 아이디를 만들면 별도 인증 메일 없이 바로 로그인 가능합니다.</p>
+
+      <form id="adminCreateForm" class="admin-create-box">
+        <div class="admin-grid">
+          <label class="field">
+            <span>이메일 (아이디)</span>
+            <input id="adminNewEmail" type="email" required placeholder="user@orthotech.co.kr" />
+          </label>
+          <label class="field">
+            <span>이름</span>
+            <input id="adminNewName" type="text" required placeholder="홍길동" />
+          </label>
+          <label class="field">
+            <span>초기 비밀번호 (6자 이상)</span>
+            <input id="adminNewPassword" type="password" minlength="6" required placeholder="6자 이상" />
+          </label>
+          <label class="field">
+            <span>권한</span>
+            <select id="adminNewRole">
+              <option value="editor">입력자 (출고·입고·수정)</option>
+              <option value="admin">관리자 (계정 관리 포함)</option>
+            </select>
+          </label>
+        </div>
+        <div class="admin-create-actions">
+          <span id="adminCreateMsg" class="muted-text"></span>
+          <button id="btnAdminCreate" class="btn btn-primary" type="submit">아이디 생성 및 권한 부여</button>
+        </div>
+      </form>
+
+      <div id="adminError" class="error-text hidden"></div>
+
+      <div class="admin-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>이름</th>
+              <th>이메일</th>
+              <th>권한</th>
+              <th>계정 상태</th>
+              <th>관리</th>
+            </tr>
+          </thead>
+          <tbody id="adminUsersBody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 

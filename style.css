@@ -62,6 +62,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .badge {
@@ -74,6 +75,7 @@ body {
 }
 .badge-readonly { background: #f1f5f9; color: var(--muted); }
 .badge-editor { background: var(--green-bg); color: var(--green); }
+.badge-admin { background: #ede9fe; color: #6d28d9; }
 .badge-danger { background: var(--red-bg); color: var(--red); }
 .badge-warn { background: var(--amber-bg); color: var(--amber); }
 .badge-ok { background: var(--blue-bg); color: var(--blue); }
@@ -182,6 +184,22 @@ body {
 .btn-ghost { background: transparent; color: var(--muted); }
 .btn-ghost:hover { background: #f1f5f9; color: var(--text); }
 .btn-danger { background: var(--red); color: #fff; }
+.btn-danger-outline { background: var(--card); border-color: #fecaca; color: var(--red); }
+.btn-danger-outline:hover { background: #fef2f2; }
+
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+}
+.bulk-text { font-size: 13px; font-weight: 700; color: var(--primary); }
+.bulk-actions { display: flex; gap: 8px; }
 
 .table-wrap {
   background: var(--card);
@@ -223,6 +241,23 @@ body {
 .row-overdue { background: #fff5f5; }
 .row-overdue:hover { background: #fee2e2 !important; }
 
+.row-checkbox {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--primary);
+}
+
+.sub-section { margin-top: 22px; }
+.sub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.sub-header h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.muted-text { font-size: 12px; color: var(--muted); }
+
 .empty-state {
   padding: 36px 20px;
   text-align: center;
@@ -248,12 +283,16 @@ body {
 .modal-card {
   position: relative;
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
+  max-height: 90vh;
+  overflow-y: auto;
   background: var(--card);
   border-radius: 14px;
   padding: 20px;
   box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
 }
+.modal-wide { max-width: 720px; }
+
 .modal-header {
   display: flex;
   align-items: center;
@@ -285,6 +324,47 @@ body {
   font-size: 13px;
 }
 
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f8fafc;
+  max-height: 130px;
+  overflow-y: auto;
+}
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  background: var(--blue-bg);
+  color: var(--blue);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.seg-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.seg-option input { margin: 0; }
+
 .modal-footer {
   display: flex;
   justify-content: flex-end;
@@ -298,40 +378,34 @@ body {
   margin-top: 6px;
 }
 
-.editors-list {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 12px;
+.admin-create-box {
+  background: #f8fafc;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  max-height: 200px;
-  overflow-y: auto;
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 14px;
 }
-.editors-list li {
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.admin-grid .field { margin-bottom: 0; }
+.admin-create-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
+  margin-top: 12px;
+  gap: 10px;
 }
-.editors-list li:last-child { border-bottom: none; }
-
-.inline-form {
-  display: flex;
-  gap: 6px;
-}
-.inline-form input {
-  flex: 1;
-  min-width: 0;
-  height: 36px;
-  padding: 0 10px;
+.admin-table-wrap {
   border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 12px;
+  border-radius: 10px;
+  overflow-x: auto;
 }
 
 @media (max-width: 720px) {
   .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .search-input { width: 100%; }
+  .admin-grid { grid-template-columns: 1fr; }
 }
