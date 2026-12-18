@@ -1568,7 +1568,24 @@ window.openReturnModal = function (rentalId) {
     addUsageRow();
   }
 
-  $("returnMemo").value = r.memo || "";
+  $("returnMemo").value = String(r.memo || "").replace(/\[(OUT|IN)_PHOTO:[^\]]+\]\s?/g, "").trim();
+  const outPhoto = photoUrlFromMemo(r.memo, "OUT_PHOTO");
+  $("returnOutPhoto").innerHTML = outPhoto ? `<div class="muted-text">출고 사진</div><img src="${outPhoto}" style="width:100%;border-radius:8px;margin-top:4px" />` : "";
+  $("returnPhoto").value = "";
+  $("returnChecklist").innerHTML = "";
+  if (setObj) {
+    ensureGanapLoaded().then(() => {
+      const cd = setGanapCd(setObj);
+      if (!cd) { $("returnChecklist").innerHTML = `<div class="muted-text">가납SET이 연결되지 않아 구성품 체크리스트가 없습니다.</div>`; return; }
+      const items = ganapItemsOf(cd);
+      $("returnChecklist").innerHTML = `<div class="usage-header"><span>구성품 체크리스트 (남은 수량 입력 → 사용량 자동 계산)</span></div>
+        <table class="stat-table"><thead><tr><th>품번</th><th>품목명</th><th>기본</th><th>남은 수량</th></tr></thead><tbody>
+        ${items.map((it, i) => `<tr><td>${escapeHtml(it.item_cd || "")}</td><td>${escapeHtml(it.item_nm || "")} ${escapeHtml(it.item_size || "")}</td><td>${it.ba_quant ?? 0}</td>
+        <td><input type="number" min="0" class="check-remaining" data-idx="${i}" value="${it.ba_quant ?? 0}" style="width:70px" /></td></tr>`).join("")}
+        </tbody></table>`;
+      $("returnChecklist").dataset.items = JSON.stringify(items.map((it) => ({ code: it.item_cd || "", name: it.item_nm || "", spec: it.item_size || "", base: Number(it.ba_quant) || 0 })));
+    });
+  }
   $("returnInWorker").value = r.in_worker || defaultWorkerName();
   $("returnError").classList.add("hidden");
   openModal("returnModal");
@@ -1618,14 +1635,37 @@ $("returnForm").addEventListener("submit", async (e) => {
     if (code || name) usage_items.push({ code, name, spec, qty });
   });
 
+  try {
+    const checkItems = JSON.parse($("returnChecklist").dataset.items || "[]");
+    document.querySelectorAll(".check-remaining").forEach((input) => {
+      const it = checkItems[Number(input.dataset.idx)];
+      const remaining = parseInt(input.value, 10) || 0;
+      const used = it.base - remaining;
+      if (used > 0 && !usage_items.some((u) => u.code === it.code && u.spec === it.spec)) {
+        usage_items.push({ code: it.code, name: it.name, spec: it.spec, qty: used });
+      }
+    });
+  } catch (e) {}
   const usage_summary = usage_items.map((it) => formatUsageItem(it)).join(", ");
   const in_worker = $("returnInWorker").value.trim();
+  const origRental = state.rentals.find((x) => x.id === id);
+  let finalMemo = memo;
+  const keptTags = String(origRental?.memo || "").match(/\[(OUT|IN)_PHOTO:[^\]]+\]/g) || [];
+  try {
+    const photoUrl = await uploadRentalPhoto($("returnPhoto").files[0], "in");
+    if (photoUrl) keptTags.push(`[IN_PHOTO:${photoUrl}]`);
+  } catch (err) {
+    $("returnError").textContent = err.message;
+    $("returnError").classList.remove("hidden");
+    return;
+  }
+  finalMemo = `${memo} ${keptTags.join(" ")}`.trim();
 
   const { error } = await sb
     .from("rentals")
     .update({
       in_date,
-      memo,
+      memo: finalMemo,
       usage_items,
       usage_summary,
       in_worker,
@@ -1643,6 +1683,29 @@ $("returnForm").addEventListener("submit", async (e) => {
   closeModal("returnModal");
   await loadData();
 });
+
+
+// 사진 업로드 (Supabase Storage: rental-photos 버킷)
+async function uploadRentalPhoto(file, prefix) {
+  if (!file) return "";
+  const bmp = await createImageBitmap(file).catch(() => null);
+  let blob = file;
+  if (bmp) {
+    const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.8));
+  }
+  const path = `${prefix}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { error } = await sb.storage.from("rental-photos").upload(path, blob, { contentType: "image/jpeg" });
+  if (error) throw new Error("사진 저장 실패: " + error.message + " (Supabase에 rental-photos 버킷이 있는지 확인하세요)");
+  return sb.storage.from("rental-photos").getPublicUrl(path).data.publicUrl;
+}
+function photoUrlFromMemo(memo, tag) {
+  const m = String(memo || "").match(new RegExp(`\\[${tag}:([^\\]]+)\\]`));
+  return m ? m[1] : "";
+}
 
 // Rental modal (single & bulk)
 function populateSetSelect(selectedSetId = null, allowAll = false) {
@@ -1746,8 +1809,16 @@ $("rentalForm").addEventListener("submit", async (e) => {
   const out_date = $("rentalOutDate").value;
   const in_date = $("rentalInDate").value || null;
   const usage_summary = $("rentalUsageSummary").value.trim();
-  const memo = $("rentalMemo").value.trim();
+  let memo = $("rentalMemo").value.trim();
   const out_worker = $("rentalOutWorker").value.trim();
+  try {
+    const photoUrl = await uploadRentalPhoto($("rentalPhoto").files[0], "out");
+    if (photoUrl) memo = `${memo} [OUT_PHOTO:${photoUrl}]`.trim();
+  } catch (err) {
+    $("rentalError").textContent = err.message;
+    $("rentalError").classList.remove("hidden");
+    return;
+  }
 
   if (!partner_name || !out_date) {
     $("rentalError").textContent = "거래처와 출고일을 입력하세요.";
