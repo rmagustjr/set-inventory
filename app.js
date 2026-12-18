@@ -708,8 +708,8 @@ window.selectGanapSet = function (setCd) {
   $("removeCompBody").innerHTML = `
     <div class="return-info-box"><strong>${escapeHtml(set.set_cd)}</strong><span>${escapeHtml(set.set_nm || "")}</span><span class="muted-text">품목 ${items.length}종 · 총 수량 ${totalQty}</span></div>
     <div class="table-wrap"><table class="data-table">
-      <thead><tr><th>순번</th><th>품번</th><th>품목명</th><th>규격</th><th>단위</th><th>기본수량</th><th>보험코드</th><th>보험수가</th><th>소모품</th></tr></thead>
-      <tbody>${items.map((it, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(it.item_cd || "")}</td><td>${escapeHtml(it.item_nm || "")}</td><td>${escapeHtml(it.item_size || "")}</td><td>${escapeHtml(it.item_unit || "")}</td><td><strong>${it.ba_quant ?? ""}</strong></td><td>${escapeHtml(it.ins_code || "")}</td><td>${it.ins_medical_charge ?? ""}</td><td>${escapeHtml(it.expendable || "")}</td></tr>`).join("")}</tbody>
+      <thead><tr><th>순번</th><th>품번</th><th>품목명</th><th>규격</th><th>단위</th><th>기본수량</th><th>소모품</th></tr></thead>
+      <tbody>${items.map((it, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(it.item_cd || "")}</td><td>${escapeHtml(it.item_nm || "")}</td><td>${escapeHtml(it.item_size || "")}</td><td>${escapeHtml(it.item_unit || "")}</td><td><strong>${it.ba_quant ?? ""}</strong></td><td>${escapeHtml(it.expendable || "")}</td></tr>`).join("")}</tbody>
     </table></div>`;
   openModal("removeCompModal");
 };
