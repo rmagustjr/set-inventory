@@ -35,8 +35,13 @@ const state = {
   selectedSetIds: new Set(),
   bulkSetIds: [],
   user: null,
+  editorName: "",
   isEditor: false,
   isAdmin: false,
+  removeSubtab: "available",
+  removeReturnLogId: null,
+  remReturnCalYear: new Date().getFullYear(),
+  remReturnCalMonth: new Date().getMonth(),
   returnCalYear: new Date().getFullYear(),
   returnCalMonth: new Date().getMonth(),
   returnOutDate: "",
@@ -97,17 +102,24 @@ window.filterByPartner = function (name) {
   render();
 };
 
+function defaultWorkerName() {
+  if (state.editorName) return state.editorName;
+  const email = state.user?.email || "";
+  return email ? email.split("@")[0] : "";
+}
+
+function formatUsageItem(it) {
+  const code = String(it.code || "").trim() || "-";
+  const name = String(it.name || "").trim() || "-";
+  const spec = String(it.spec || "").trim() || "-";
+  const qty = it.qty == null || it.qty === "" ? "-" : `${it.qty}개`;
+  return `[${code}] ${name} / ${spec} / ${qty}`;
+}
+
 function formatUsageText(r) {
   const items = Array.isArray(r.usage_items) ? r.usage_items : [];
   if (items.length > 0) {
-    return items
-      .map((it) => {
-        const nm = it.name || it.code || "";
-        const sp = it.spec ? `(${it.spec})` : "";
-        const q = it.qty ? ` × ${it.qty}` : "";
-        return `${nm}${sp}${q}`;
-      })
-      .join(", ");
+    return items.map((it) => formatUsageItem(it)).join(", ");
   }
   return r.usage_summary || "-";
 }
@@ -376,6 +388,7 @@ async function refreshAuth() {
   state.isEditor = false;
   state.isAdmin = false;
   state.editors = [];
+  state.editorName = "";
 
   if (state.user) {
     const { data: wl } = await sb.from("editor_whitelist").select("*").order("created_at");
@@ -387,6 +400,7 @@ async function refreshAuth() {
       if (myRow) {
         state.isEditor = true;
         state.isAdmin = myRow.role === "admin";
+        state.editorName = String(myRow.name || "").trim();
       }
     }
   }
@@ -496,6 +510,27 @@ function getComputedViews() {
   return { availableSets, rentedList, overdueList, pastRentals };
 }
 
+function getRemoveViews() {
+  const remMap = new Map(state.removeSets.map((r) => [r.id, r]));
+  const logs = state.removeLogs.map((l) => ({
+    ...l,
+    itemName: remMap.get(l.remove_set_id)?.name || "(삭제된 품목)",
+  }));
+  const activeOut = logs
+    .filter((l) => l.tx_type === "OUT" && !l.in_date)
+    .map((l) => ({ ...l, days: diffDays(l.tx_date) }))
+    .sort((a, b) => a.tx_date.localeCompare(b.tx_date));
+  const history = logs
+    .filter((l) => l.tx_type === "IN" || (l.tx_type === "OUT" && l.in_date))
+    .sort(
+      (a, b) =>
+        (b.in_date || b.tx_date || "").localeCompare(a.in_date || a.tx_date || "") ||
+        (b.tx_date || "").localeCompare(a.tx_date || "")
+    );
+  const available = state.removeSets.filter((r) => (r.base_stock ?? 0) > 0);
+  return { available, activeOut, history };
+}
+
 function filterBySearch(rows, keys) {
   const q = state.search.trim().toLowerCase();
   if (!q) return rows;
@@ -514,6 +549,7 @@ function updateBulkBar() {
 
 function render() {
   const { availableSets, rentedList, overdueList, pastRentals } = getComputedViews();
+  const remViews = getRemoveViews();
 
   $("countAvailable").textContent = `${availableSets.length}개`;
   $("countRented").textContent = `${rentedList.length}개`;
@@ -522,6 +558,15 @@ function render() {
 
   document.querySelectorAll(".tab").forEach((t) => {
     t.classList.toggle("active", t.dataset.tab === state.tab);
+  });
+
+  const isRemoveTab = state.tab === "remove";
+  $("removeSubTabs").classList.toggle("hidden", !isRemoveTab);
+  $("remCountAvailable").textContent = remViews.available.length;
+  $("remCountRented").textContent = remViews.activeOut.length;
+  $("remCountHistory").textContent = remViews.history.length;
+  document.querySelectorAll(".subtab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.rtab === state.removeSubtab);
   });
 
   updateToolbarVisibility();
@@ -533,7 +578,7 @@ function render() {
   thead.innerHTML = "";
   tbody.innerHTML = "";
 
-  $("removeLogsSection").classList.toggle("hidden", state.tab !== "remove");
+  $("removeLogsSection").classList.add("hidden");
 
   let rows = [];
 
@@ -585,9 +630,9 @@ function render() {
     }
   } else if (state.tab === "rented" || state.tab === "overdue") {
     const source = state.tab === "overdue" ? overdueList : rentedList;
-    rows = filterBySearch(source, ["setName", "partner_name", "memo"]);
+    rows = filterBySearch(source, ["setName", "partner_name", "memo", "out_worker"]);
     thead.innerHTML = `<tr>
-      <th>번호</th><th>세트명</th><th>거래처 / 병원</th><th>출고일</th><th>경과일</th><th>비고</th>
+      <th>번호</th><th>세트명</th><th>거래처 / 병원</th><th>출고일</th><th>출고자</th><th>경과일</th><th>비고</th>
       ${state.isEditor ? "<th>작업</th>" : ""}
     </tr>`;
     tbody.innerHTML = rows
@@ -600,6 +645,7 @@ function render() {
           <td><strong>${escapeHtml(r.setName)}</strong></td>
           <td>${renderPartnerBadge(r.partner_name)}</td>
           <td>${escapeHtml(formatOutDate(r))}</td>
+          <td>${escapeHtml(r.out_worker || "-")}</td>
           <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${r.days}일째</span></td>
           <td>${escapeHtml(r.memo || "-")}</td>
           ${
@@ -614,9 +660,9 @@ function render() {
       })
       .join("");
   } else if (state.tab === "history") {
-    rows = filterBySearch(pastRentals, ["setName", "partner_name", "usageText", "memo"]);
+    rows = filterBySearch(pastRentals, ["setName", "partner_name", "usageText", "memo", "out_worker", "in_worker"]);
     thead.innerHTML = `<tr>
-      <th>번호</th><th>세트명</th><th>거래처 / 병원</th><th>출고일</th><th>입고일</th><th>대여기간</th><th>사용량</th><th>비고</th>
+      <th>번호</th><th>세트명</th><th>거래처 / 병원</th><th>출고일</th><th>입고일</th><th>대여기간</th><th>사용량</th><th>출고자</th><th>반납자</th><th>비고</th>
       ${state.isEditor ? "<th>작업</th>" : ""}
     </tr>`;
     tbody.innerHTML = rows
@@ -631,6 +677,8 @@ function render() {
         <td>${escapeHtml(r.in_date)}</td>
         <td>${r.days}일</td>
         <td class="usage-cell">${escapeHtml(r.usageText)}</td>
+        <td>${escapeHtml(r.out_worker || "-")}</td>
+        <td>${escapeHtml(r.in_worker || "-")}</td>
         <td>${escapeHtml(r.memo || "-")}</td>
         ${
           state.isEditor
@@ -641,31 +689,95 @@ function render() {
       })
       .join("");
   } else if (state.tab === "remove") {
-    rows = filterBySearch(state.removeSets, ["name", "note"]);
-    thead.innerHTML = `<tr>
-      <th>번호</th><th>품목명</th><th>현재 수량</th><th>비고</th>
-      ${state.isEditor ? "<th>수불 작업</th>" : ""}
-    </tr>`;
-    tbody.innerHTML = rows
-      .map(
-        (item, idx) => `<tr>
-        <td>${idx + 1}</td>
-        <td><strong>${escapeHtml(item.name)}</strong></td>
-        <td><strong>${item.base_stock ?? 0}개</strong></td>
-        <td>${escapeHtml(item.note || "-")}</td>
-        ${
-          state.isEditor
-            ? `<td>
-                <button class="btn btn-sm btn-outline" onclick="openRemoveTxModal('${item.id}', 'IN')">입고</button>
-                <button class="btn btn-sm btn-primary" onclick="openRemoveTxModal('${item.id}', 'OUT')">출고</button>
-              </td>`
-            : ""
-        }
-      </tr>`
-      )
-      .join("");
-
-    renderRemoveLogs();
+    const sub = state.removeSubtab;
+    if (sub === "rented") {
+      rows = filterBySearch(remViews.activeOut, ["itemName", "partner_name", "worker_name", "note"]);
+      thead.innerHTML = `<tr>
+        <th>번호</th><th>품목명</th><th>거래처 / 병원</th><th>출고일</th><th>경과일</th><th>대여 수량</th><th>작업자</th><th>비고</th>
+        ${state.isEditor ? "<th>작업</th>" : ""}
+      </tr>`;
+      tbody.innerHTML = rows
+        .map((l, idx) => {
+          const isOver = l.days >= 7;
+          const pc = getPartnerColor(l.partner_name);
+          const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
+          return `<tr class="has-partner-accent ${isOver ? "row-overdue" : ""}" ${accentStyle}>
+          <td>${idx + 1}</td>
+          <td><strong>${escapeHtml(l.itemName)}</strong></td>
+          <td>${renderPartnerBadge(l.partner_name)}</td>
+          <td>${escapeHtml(l.tx_date)}</td>
+          <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${l.days}일째</span></td>
+          <td>${l.qty}개</td>
+          <td>${escapeHtml(l.worker_name || "-")}</td>
+          <td>${escapeHtml(l.note || "-")}</td>
+          ${
+            state.isEditor
+              ? `<td>
+                  <button class="btn btn-sm btn-outline" onclick="openRemoveReturnModal('${l.id}')">반납</button>
+                  <button class="btn btn-sm btn-ghost" onclick="cancelRemoveTx('${l.id}')">취소</button>
+                </td>`
+              : ""
+          }
+        </tr>`;
+        })
+        .join("");
+    } else if (sub === "history") {
+      rows = filterBySearch(remViews.history, ["itemName", "partner_name", "worker_name", "in_worker", "note"]);
+      thead.innerHTML = `<tr>
+        <th>번호</th><th>출고일</th><th>반납일</th><th>구분</th><th>품목명</th><th>수량</th><th>거래처 / 병원</th><th>작업자</th><th>반납자</th><th>비고</th>
+        ${state.isEditor ? "<th>작업</th>" : ""}
+      </tr>`;
+      tbody.innerHTML = rows
+        .map((l, idx) => {
+          const pc = getPartnerColor(l.partner_name);
+          const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
+          const kindBadge =
+            l.tx_type === "IN"
+              ? `<span class="badge badge-editor">입고 (+)</span>`
+              : `<span class="badge badge-ok">반납 완료</span>`;
+          return `<tr class="has-partner-accent" ${accentStyle}>
+          <td>${idx + 1}</td>
+          <td>${escapeHtml(l.tx_date)}</td>
+          <td>${escapeHtml(l.in_date || "-")}</td>
+          <td>${kindBadge}</td>
+          <td><strong>${escapeHtml(l.itemName)}</strong></td>
+          <td>${l.qty}개</td>
+          <td>${renderPartnerBadge(l.partner_name)}</td>
+          <td>${escapeHtml(l.worker_name || "-")}</td>
+          <td>${escapeHtml(l.in_worker || "-")}</td>
+          <td>${escapeHtml(l.note || "-")}</td>
+          ${
+            state.isEditor
+              ? `<td><button class="btn btn-sm btn-danger-outline" onclick="cancelRemoveTx('${l.id}')">취소</button></td>`
+              : ""
+          }
+        </tr>`;
+        })
+        .join("");
+    } else {
+      rows = filterBySearch(remViews.available, ["name", "note"]);
+      thead.innerHTML = `<tr>
+        <th>번호</th><th>품목명</th><th>대여가능 수량</th><th>비고</th>
+        ${state.isEditor ? "<th>작업</th>" : ""}
+      </tr>`;
+      tbody.innerHTML = rows
+        .map(
+          (item, idx) => `<tr>
+          <td>${idx + 1}</td>
+          <td><strong>${escapeHtml(item.name)}</strong></td>
+          <td><strong>${item.base_stock ?? 0}개</strong></td>
+          <td>${escapeHtml(item.note || "-")}</td>
+          ${
+            state.isEditor
+              ? `<td>
+                  <button class="btn btn-sm btn-primary" onclick="openRemoveTxModal('${item.id}', 'OUT')">출고</button>
+                </td>`
+              : ""
+          }
+        </tr>`
+        )
+        .join("");
+    }
   }
 
   empty.classList.toggle("hidden", rows.length > 0);
@@ -860,26 +972,50 @@ function addUsageRow(init = {}) {
   row.className = "usage-row";
   row.innerHTML = `
     <div class="ac-wrap ac-full">
-      <input type="text" class="usage-item-input" autocomplete="off" placeholder="품목명 또는 품번 검색..." value="${escapeHtml(init.name || "")}" data-code="${escapeHtml(init.code || "")}" />
+      <input type="text" class="usage-code-input" autocomplete="off" placeholder="품번 검색..." value="${escapeHtml(init.code || "")}" />
       <div class="ac-list hidden"></div>
     </div>
-    <input type="text" class="usage-spec-input" placeholder="규격 (선택)" value="${escapeHtml(init.spec || "")}" />
+    <div class="ac-wrap ac-full">
+      <input type="text" class="usage-item-input" autocomplete="off" placeholder="품명 검색..." value="${escapeHtml(init.name || "")}" />
+      <div class="ac-list hidden"></div>
+    </div>
+    <input type="text" class="usage-spec-input" placeholder="규격" value="${escapeHtml(init.spec || "")}" />
     <input type="number" class="usage-qty-input" min="1" value="${init.qty || 1}" />
     <button type="button" class="usage-del-btn" title="삭제">&times;</button>
   `;
   container.appendChild(row);
 
-  const itemInput = row.querySelector(".usage-item-input");
-  const acList = row.querySelector(".ac-list");
+  const codeInput = row.querySelector(".usage-code-input");
+  const nameInput = row.querySelector(".usage-item-input");
   const specInput = row.querySelector(".usage-spec-input");
+  const codeAcList = codeInput.parentElement.querySelector(".ac-list");
+  const nameAcList = nameInput.parentElement.querySelector(".ac-list");
 
-  attachAutocomplete(itemInput, acList, getMesItemSuggestions, (picked) => {
-    itemInput.value = picked.value;
-    itemInput.dataset.code = picked.raw?.code || "";
-    if (picked.raw?.specs) {
-      const firstSpec = picked.raw.specs.split("|")[0];
-      if (!specInput.value.trim()) specInput.value = firstSpec;
-      specInput.placeholder = picked.raw.specs.split("|").slice(0, 3).join(", ");
+  function applyPicked(picked) {
+    const raw = picked.raw || {};
+    if (raw.code) codeInput.value = raw.code;
+    if (raw.name) nameInput.value = raw.name;
+    if (raw.specs) {
+      const specs = String(raw.specs)
+        .split("|")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      specInput.value = specs[0] || "";
+      specInput.placeholder = specs.slice(0, 3).join(", ") || "규격";
+    }
+  }
+
+  attachAutocomplete(codeInput, codeAcList, getMesItemSuggestions, applyPicked);
+  attachAutocomplete(nameInput, nameAcList, getMesItemSuggestions, applyPicked);
+
+  // 품번을 직접 입력해 정확히 일치하는 MES 품목이 있으면 품명·규격을 채워 준다
+  codeInput.addEventListener("change", () => {
+    const v = codeInput.value.trim();
+    if (!v) return;
+    const hit = state.mesItems.find((it) => (it.code || "").toLowerCase() === v.toLowerCase());
+    if (hit) {
+      if (!nameInput.value.trim()) nameInput.value = hit.name || "";
+      if (!specInput.value.trim() && hit.specs) specInput.value = String(hit.specs).split("|")[0].trim();
     }
   });
 
@@ -915,6 +1051,7 @@ window.openReturnModal = function (rentalId) {
   }
 
   $("returnMemo").value = r.memo || "";
+  $("returnInWorker").value = r.in_worker || defaultWorkerName();
   $("returnError").classList.add("hidden");
   openModal("returnModal");
 };
@@ -956,16 +1093,15 @@ $("returnForm").addEventListener("submit", async (e) => {
 
   const usage_items = [];
   $("returnUsageRows").querySelectorAll(".usage-row").forEach((row) => {
+    const code = row.querySelector(".usage-code-input").value.trim();
     const name = row.querySelector(".usage-item-input").value.trim();
-    const code = row.querySelector(".usage-item-input").dataset.code || "";
     const spec = row.querySelector(".usage-spec-input").value.trim();
     const qty = parseInt(row.querySelector(".usage-qty-input").value, 10) || 1;
-    if (name) usage_items.push({ code, name, spec, qty });
+    if (code || name) usage_items.push({ code, name, spec, qty });
   });
 
-  const usage_summary = usage_items
-    .map((it) => `${it.name}${it.spec ? `(${it.spec})` : ""} × ${it.qty}`)
-    .join(", ");
+  const usage_summary = usage_items.map((it) => formatUsageItem(it)).join(", ");
+  const in_worker = $("returnInWorker").value.trim();
 
   const { error } = await sb
     .from("rentals")
@@ -974,6 +1110,8 @@ $("returnForm").addEventListener("submit", async (e) => {
       memo,
       usage_items,
       usage_summary,
+      in_worker,
+      updated_by: state.user?.email || "",
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);
@@ -1012,6 +1150,7 @@ window.openNewRentalForSet = function (setId = null) {
   $("rentalInDate").value = "";
   $("rentalUsageSummary").value = "";
   $("rentalMemo").value = "";
+  $("rentalOutWorker").value = defaultWorkerName();
   $("btnDeleteRental").classList.add("hidden");
   $("rentalError").classList.add("hidden");
   openModal("rentalModal");
@@ -1042,6 +1181,7 @@ function openBulkRentalModal() {
   $("rentalInDate").value = "";
   $("rentalUsageSummary").value = "";
   $("rentalMemo").value = "";
+  $("rentalOutWorker").value = defaultWorkerName();
   $("btnDeleteRental").classList.add("hidden");
   $("rentalError").classList.add("hidden");
   openModal("rentalModal");
@@ -1071,6 +1211,7 @@ window.openEditRental = function (rentalId) {
   $("rentalInDate").value = r.in_date || "";
   $("rentalUsageSummary").value = r.usage_summary || "";
   $("rentalMemo").value = r.memo || "";
+  $("rentalOutWorker").value = r.out_worker || defaultWorkerName();
   $("btnDeleteRental").classList.remove("hidden");
   $("rentalError").classList.add("hidden");
   openModal("rentalModal");
@@ -1088,6 +1229,7 @@ $("rentalForm").addEventListener("submit", async (e) => {
   const in_date = $("rentalInDate").value || null;
   const usage_summary = $("rentalUsageSummary").value.trim();
   const memo = $("rentalMemo").value.trim();
+  const out_worker = $("rentalOutWorker").value.trim();
 
   if (!partner_name || !out_date) {
     $("rentalError").textContent = "거래처와 출고일을 입력하세요.";
@@ -1100,7 +1242,7 @@ $("rentalForm").addEventListener("submit", async (e) => {
     const set_id = $("rentalSetId").value;
     res = await sb
       .from("rentals")
-      .update({ set_id, partner_name, out_date, in_date, usage_summary, memo, updated_at: new Date().toISOString() })
+      .update({ set_id, partner_name, out_date, in_date, usage_summary, memo, out_worker, updated_by: state.user?.email || "", updated_at: new Date().toISOString() })
       .eq("id", id);
   } else if (state.bulkSetIds.length > 1) {
     const rows = state.bulkSetIds.map((set_id) => ({
@@ -1109,6 +1251,8 @@ $("rentalForm").addEventListener("submit", async (e) => {
       out_date,
       in_date: null,
       memo,
+      out_worker,
+      updated_by: state.user?.email || "",
     }));
     res = await sb.from("rentals").insert(rows);
   } else {
@@ -1118,7 +1262,7 @@ $("rentalForm").addEventListener("submit", async (e) => {
       $("rentalError").classList.remove("hidden");
       return;
     }
-    res = await sb.from("rentals").insert({ set_id, partner_name, out_date, in_date, memo });
+    res = await sb.from("rentals").insert({ set_id, partner_name, out_date, in_date, memo, out_worker, updated_by: state.user?.email || "" });
   }
 
   if (res.error) {
@@ -1184,6 +1328,7 @@ window.openRemoveTxModal = function (itemId = null, txType = "OUT") {
   $("removeTxQty").value = 1;
   $("removeTxPartner").value = "";
   $("removeTxDate").value = todayStr();
+  $("removeTxWorker").value = defaultWorkerName();
   $("removeTxNote").value = "";
   $("removeTxError").classList.add("hidden");
   openModal("removeTxModal");
@@ -1201,6 +1346,7 @@ $("removeTxForm").addEventListener("submit", async (e) => {
   const qty = parseInt($("removeTxQty").value, 10);
   const partner_name = $("removeTxPartner").value.trim();
   const tx_date = $("removeTxDate").value;
+  const worker_name = $("removeTxWorker").value.trim();
   const note = $("removeTxNote").value.trim();
 
   const item = state.removeSets.find((r) => r.id === remove_set_id);
@@ -1229,6 +1375,9 @@ $("removeTxForm").addEventListener("submit", async (e) => {
     partner_name,
     tx_date,
     note,
+    worker_name,
+    in_worker: "",
+    in_date: null,
     created_by: state.user?.email || "",
   });
   if (logErr) {
@@ -1255,20 +1404,192 @@ window.cancelRemoveTx = async function (logId) {
   const log = state.removeLogs.find((l) => l.id === logId);
   const item = state.removeSets.find((r) => r.id === log?.remove_set_id);
   if (!log || !item) return;
-  const actionLabel = log.tx_type === "IN" ? "입고" : "출고";
-  if (!confirm(`[${item.name}] ${log.tx_date} ${actionLabel} ${log.qty}개 내역을 취소하고 재고를 되돌릴까요?`)) {
+  const isActiveOut = log.tx_type === "OUT" && !log.in_date;
+  const isReturnedOut = log.tx_type === "OUT" && !!log.in_date;
+  const actionLabel = log.tx_type === "IN" ? "입고" : isActiveOut ? "출고(대여중)" : "반납완료 출고";
+  const effectText = isActiveOut
+    ? `재고를 ${log.qty}개 되돌립니다`
+    : isReturnedOut
+    ? "이미 반납되어 재고 변동은 없습니다"
+    : `재고에서 ${log.qty}개를 차감합니다`;
+  if (!confirm(`[${item.name}] ${log.tx_date} ${actionLabel} ${log.qty}개 내역을 취소할까요? (${effectText})`)) {
     return;
   }
   const currentStock = item.base_stock ?? 0;
-  const restoredQty = log.tx_type === "IN" ? Math.max(0, currentStock - log.qty) : currentStock + log.qty;
+  let restoredQty = currentStock;
+  if (isActiveOut) restoredQty = currentStock + log.qty;
+  else if (log.tx_type === "IN") restoredQty = Math.max(0, currentStock - log.qty);
   const { error: delErr } = await sb.from("remove_set_logs").delete().eq("id", logId);
   if (delErr) {
     alert("취소 실패: " + delErr.message);
     return;
   }
-  await sb.from("remove_sets").update({ base_stock: restoredQty, updated_at: new Date().toISOString() }).eq("id", item.id);
+  if (restoredQty !== currentStock) {
+    const { error: updErr } = await sb
+      .from("remove_sets")
+      .update({ base_stock: restoredQty, updated_at: new Date().toISOString() })
+      .eq("id", item.id);
+    if (updErr) alert("재고 복원 실패: " + updErr.message);
+  }
   await loadData();
 };
+
+// Remove-set return modal (calendar date pick + worker)
+function renderRemoveReturnCalendar() {
+  const cal = $("removeReturnCalendar");
+  const y = state.remReturnCalYear;
+  const m = state.remReturnCalMonth;
+  const selected = $("removeReturnDate").value;
+  const today = todayStr();
+
+  const firstDow = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+  let html = `
+    <div class="mini-cal-head">
+      <button type="button" class="mini-cal-nav" id="remCalPrevBtn">&lsaquo;</button>
+      <span class="mini-cal-title">${y}년 ${m + 1}월</span>
+      <button type="button" class="mini-cal-nav" id="remCalNextBtn">&rsaquo;</button>
+    </div>
+    <div class="mini-cal-grid">
+      <div class="mini-cal-dow sun">일</div>
+      <div class="mini-cal-dow">월</div>
+      <div class="mini-cal-dow">화</div>
+      <div class="mini-cal-dow">수</div>
+      <div class="mini-cal-dow">목</div>
+      <div class="mini-cal-dow">금</div>
+      <div class="mini-cal-dow sat">토</div>
+  `;
+  for (let i = 0; i < firstDow; i++) {
+    html += `<button type="button" class="mini-cal-day" disabled></button>`;
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const cls = ["mini-cal-day"];
+    if (ds === today) cls.push("is-today");
+    if (ds === selected) cls.push("is-selected");
+    html += `<button type="button" class="${cls.join(" ")}" data-date="${ds}">${d}</button>`;
+  }
+  html += `</div>`;
+  cal.innerHTML = html;
+
+  $("remCalPrevBtn").addEventListener("click", () => {
+    state.remReturnCalMonth -= 1;
+    if (state.remReturnCalMonth < 0) {
+      state.remReturnCalMonth = 11;
+      state.remReturnCalYear -= 1;
+    }
+    renderRemoveReturnCalendar();
+  });
+  $("remCalNextBtn").addEventListener("click", () => {
+    state.remReturnCalMonth += 1;
+    if (state.remReturnCalMonth > 11) {
+      state.remReturnCalMonth = 0;
+      state.remReturnCalYear += 1;
+    }
+    renderRemoveReturnCalendar();
+  });
+  cal.querySelectorAll("[data-date]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $("removeReturnDate").value = btn.dataset.date;
+      renderRemoveReturnCalendar();
+    });
+  });
+}
+
+window.openRemoveReturnModal = function (logId) {
+  const log = state.removeLogs.find((l) => l.id === logId);
+  if (!log || log.tx_type !== "OUT" || log.in_date) return;
+  const item = state.removeSets.find((r) => r.id === log.remove_set_id);
+  state.removeReturnLogId = log.id;
+  $("removeReturnLogId").value = log.id;
+  $("removeReturnInfoBox").innerHTML = `
+    <strong>${escapeHtml(item?.name || "(삭제된 품목)")}</strong>
+    ${renderPartnerBadge(log.partner_name)}
+    <span class="muted-text">출고일: ${escapeHtml(log.tx_date)}</span>
+    <span class="muted-text">대여 수량: ${log.qty}개</span>
+    <span class="muted-text">작업자: ${escapeHtml(log.worker_name || "-")}</span>
+  `;
+  const today = todayStr();
+  $("removeReturnDate").value = today;
+  const [yy, mm] = today.split("-").map(Number);
+  state.remReturnCalYear = yy;
+  state.remReturnCalMonth = mm - 1;
+  renderRemoveReturnCalendar();
+  $("removeReturnWorker").value = defaultWorkerName();
+  $("removeReturnNote").value = "";
+  $("removeReturnError").classList.add("hidden");
+  openModal("removeReturnModal");
+};
+
+$("removeReturnDate").addEventListener("change", (e) => {
+  if (e.target.value) {
+    const [yy, mm] = e.target.value.split("-").map(Number);
+    state.remReturnCalYear = yy;
+    state.remReturnCalMonth = mm - 1;
+    renderRemoveReturnCalendar();
+  }
+});
+
+$("btnRemoveReturnToday").addEventListener("click", () => {
+  const t = todayStr();
+  $("removeReturnDate").value = t;
+  const [yy, mm] = t.split("-").map(Number);
+  state.remReturnCalYear = yy;
+  state.remReturnCalMonth = mm - 1;
+  renderRemoveReturnCalendar();
+});
+
+$("removeReturnForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("removeReturnError").classList.add("hidden");
+  const logId = $("removeReturnLogId").value;
+  const in_date = $("removeReturnDate").value;
+  const in_worker = $("removeReturnWorker").value.trim();
+  const noteInput = $("removeReturnNote").value.trim();
+  if (!in_date) {
+    $("removeReturnError").textContent = "반납일을 선택하세요.";
+    $("removeReturnError").classList.remove("hidden");
+    return;
+  }
+  const log = state.removeLogs.find((l) => l.id === logId);
+  const item = state.removeSets.find((r) => r.id === log?.remove_set_id);
+  if (!log || log.in_date) {
+    $("removeReturnError").textContent = "이미 반납된 건이거나 존재하지 않는 이력입니다.";
+    $("removeReturnError").classList.remove("hidden");
+    return;
+  }
+  const payload = { in_date, in_worker };
+  if (noteInput) payload.note = noteInput;
+  const { error } = await sb.from("remove_set_logs").update(payload).eq("id", logId);
+  if (error) {
+    $("removeReturnError").textContent = "반납 저장 실패: " + error.message;
+    $("removeReturnError").classList.remove("hidden");
+    return;
+  }
+  if (item) {
+    const nextStock = (item.base_stock ?? 0) + log.qty;
+    const { error: updErr } = await sb
+      .from("remove_sets")
+      .update({ base_stock: nextStock, updated_at: new Date().toISOString() })
+      .eq("id", item.id);
+    if (updErr) {
+      $("removeReturnError").textContent = "재고 복원 실패: " + updErr.message;
+      $("removeReturnError").classList.remove("hidden");
+      return;
+    }
+  }
+  closeModal("removeReturnModal");
+  await loadData();
+});
+
+// Remove-set sub tab switching
+document.querySelectorAll(".subtab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.removeSubtab = btn.dataset.rtab;
+    render();
+  });
+});
 
 // Add new remove set item
 $("btnNewRemoveItem").addEventListener("click", () => {
@@ -1425,6 +1746,7 @@ window.adminDeleteUser = async function (id, email) {
 // Excel export per active menu
 $("btnExportExcel").addEventListener("click", () => {
   const { availableSets, rentedList, overdueList, pastRentals } = getComputedViews();
+  const remViews = getRemoveViews();
   const today = todayStr();
   const wb = XLSX.utils.book_new();
   let filename = `세트수불_${today}.xlsx`;
@@ -1441,31 +1763,33 @@ $("btnExportExcel").addEventListener("click", () => {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "대여가능세트");
     filename = `대여가능세트_${today}.xlsx`;
   } else if (state.tab === "rented") {
-    const data = filterBySearch(rentedList, ["setName", "partner_name", "memo"]).map((r, i) => ({
+    const data = filterBySearch(rentedList, ["setName", "partner_name", "memo", "out_worker"]).map((r, i) => ({
       번호: i + 1,
       세트명: r.setName,
       거래처: r.partner_name,
       출고일: r.out_date,
       출고표기: r.out_label || "",
+      출고자: r.out_worker || "",
       경과일: r.days,
       비고: r.memo || "",
     }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "대여중인세트");
     filename = `대여중인세트_${today}.xlsx`;
   } else if (state.tab === "overdue") {
-    const data = filterBySearch(overdueList, ["setName", "partner_name", "memo"]).map((r, i) => ({
+    const data = filterBySearch(overdueList, ["setName", "partner_name", "memo", "out_worker"]).map((r, i) => ({
       번호: i + 1,
       세트명: r.setName,
       거래처: r.partner_name,
       출고일: r.out_date,
       출고표기: r.out_label || "",
+      출고자: r.out_worker || "",
       경과일: r.days,
       비고: r.memo || "",
     }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "7일이상세트");
     filename = `7일이상_장기대여세트_${today}.xlsx`;
   } else if (state.tab === "history") {
-    const data = filterBySearch(pastRentals, ["setName", "partner_name", "usageText", "memo"]).map((r, i) => ({
+    const data = filterBySearch(pastRentals, ["setName", "partner_name", "usageText", "memo", "out_worker", "in_worker"]).map((r, i) => ({
       번호: i + 1,
       세트명: r.setName,
       거래처: r.partner_name,
@@ -1473,30 +1797,52 @@ $("btnExportExcel").addEventListener("click", () => {
       입고일: r.in_date,
       대여기간일수: r.days,
       사용량: r.usageText === "-" ? "" : r.usageText,
+      출고자: r.out_worker || "",
+      반납자: r.in_worker || "",
       비고: r.memo || "",
     }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "이전대여이력");
     filename = `이전대여이력_${today}.xlsx`;
   } else if (state.tab === "remove") {
-    const remMap = new Map(state.removeSets.map((r) => [r.id, r]));
-    const stockData = filterBySearch(state.removeSets, ["name", "note"]).map((item, i) => ({
-      번호: i + 1,
-      품목명: item.name,
-      현재수량: item.base_stock ?? 0,
-      비고: item.note || "",
-    }));
-    const logData = state.removeLogs.map((l) => ({
-      일자: l.tx_date,
-      구분: l.tx_type === "IN" ? "입고" : "출고",
-      품목명: remMap.get(l.remove_set_id)?.name || "(삭제된 품목)",
-      수량: l.qty,
-      거래처: l.partner_name || "",
-      비고: l.note || "",
-      처리자: l.created_by || "",
-    }));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stockData), "리무브세트_현재고");
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logData), "리무브세트_입출고이력");
-    filename = `리무브세트_수불_${today}.xlsx`;
+    const sub = state.removeSubtab;
+    if (sub === "rented") {
+      const data = filterBySearch(remViews.activeOut, ["itemName", "partner_name", "worker_name", "note"]).map((l, i) => ({
+        번호: i + 1,
+        품목명: l.itemName,
+        거래처: l.partner_name || "",
+        출고일: l.tx_date,
+        경과일: l.days,
+        대여수량: l.qty,
+        작업자: l.worker_name || "",
+        비고: l.note || "",
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "리무브세트_대여중");
+      filename = `리무브세트_대여중_${today}.xlsx`;
+    } else if (sub === "history") {
+      const data = filterBySearch(remViews.history, ["itemName", "partner_name", "worker_name", "in_worker", "note"]).map((l, i) => ({
+        번호: i + 1,
+        출고일: l.tx_date,
+        반납일: l.in_date || "",
+        구분: l.tx_type === "IN" ? "입고" : "반납완료",
+        품목명: l.itemName,
+        수량: l.qty,
+        거래처: l.partner_name || "",
+        작업자: l.worker_name || "",
+        반납자: l.in_worker || "",
+        비고: l.note || "",
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "리무브세트_이전이력");
+      filename = `리무브세트_이전이력_${today}.xlsx`;
+    } else {
+      const data = filterBySearch(remViews.available, ["name", "note"]).map((item, i) => ({
+        번호: i + 1,
+        품목명: item.name,
+        대여가능수량: item.base_stock ?? 0,
+        비고: item.note || "",
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), "리무브세트_대여가능");
+      filename = `리무브세트_대여가능_${today}.xlsx`;
+    }
   }
 
   XLSX.writeFile(wb, filename);

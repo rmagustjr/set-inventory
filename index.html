@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>세트 제품 수불 관리</title>
-  <link rel="stylesheet" href="style.css?v=20261218b" />
+  <link rel="stylesheet" href="style.css?v=20261219a" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -73,6 +73,12 @@
         <button id="btnBulkOut" class="btn btn-sm btn-primary" type="button">선택 세트 일괄 출고</button>
         <button id="btnBulkClear" class="btn btn-sm btn-outline" type="button">선택 해제</button>
       </div>
+    </section>
+
+    <section id="removeSubTabs" class="subtabs hidden" role="tablist" aria-label="리무브세트 보기">
+      <button class="subtab active" data-rtab="available" type="button">대여가능 <span class="subtab-badge" id="remCountAvailable">0</span></button>
+      <button class="subtab" data-rtab="rented" type="button">대여중 <span class="subtab-badge" id="remCountRented">0</span></button>
+      <button class="subtab" data-rtab="history" type="button">이전 이력 <span class="subtab-badge" id="remCountHistory">0</span></button>
     </section>
 
     <section class="table-wrap">
@@ -170,6 +176,10 @@
           <span>입고일 (반납 완료 시 입력, 대여중이면 비워두기)</span>
           <input id="rentalInDate" type="date" />
         </label>
+        <label class="field">
+          <span>출고자 (작업자)</span>
+          <input id="rentalOutWorker" type="text" placeholder="출고자 이름" />
+        </label>
         <label id="rentalUsageSummaryField" class="field hidden">
           <span>사용량 요약</span>
           <input id="rentalUsageSummary" type="text" placeholder="예: Novle Screw Ø2.5x14mm 2ea" />
@@ -214,10 +224,21 @@
 
           <div class="return-usage-col">
             <div class="usage-header">
-              <span>사용량 입력 (MES 품목 자동완성)</span>
+              <span>사용량 입력 (MES 품목 자동완성 · 품번/품명/규격/수량)</span>
               <button id="btnAddUsageRow" class="btn btn-sm btn-outline" type="button">+ 품목 추가</button>
             </div>
+            <div class="usage-head">
+              <span>품번</span>
+              <span>품명</span>
+              <span>규격</span>
+              <span>수량</span>
+              <span></span>
+            </div>
             <div id="returnUsageRows" class="usage-rows"></div>
+            <label class="field" style="margin-top: 10px;">
+              <span>반납자 (작업자)</span>
+              <input id="returnInWorker" type="text" placeholder="반납자 이름" />
+            </label>
             <label class="field" style="margin-top: 10px;">
               <span>비고</span>
               <input id="returnMemo" type="text" placeholder="반납 시 특이사항 (선택 입력)" />
@@ -302,6 +323,10 @@
           <input id="removeTxDate" type="date" required />
         </label>
         <label class="field">
+          <span>작업자 (입출고자)</span>
+          <input id="removeTxWorker" type="text" placeholder="작업자 이름" />
+        </label>
+        <label class="field">
           <span>비고</span>
           <input id="removeTxNote" type="text" placeholder="선택 입력" />
         </label>
@@ -309,6 +334,48 @@
         <div class="modal-footer">
           <button class="btn btn-ghost" data-close="removeTxModal" type="button">취소</button>
           <button class="btn btn-primary" type="submit">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 리무브세트 반납 처리 모달 (달력 날짜 선택 + 반납자 입력) -->
+  <div id="removeReturnModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2>리무브세트 반납 처리</h2>
+        <button class="modal-close" data-close="removeReturnModal" type="button">&times;</button>
+      </div>
+      <form id="removeReturnForm">
+        <input id="removeReturnLogId" type="hidden" />
+        <div id="removeReturnInfoBox" class="return-info-box"></div>
+        <div class="return-grid">
+          <div class="return-cal-col">
+            <div class="field">
+              <span>반납일 (달력 클릭 선택)</span>
+              <div class="date-input-row">
+                <input id="removeReturnDate" type="date" required />
+                <button id="btnRemoveReturnToday" class="btn btn-sm btn-outline" type="button">오늘</button>
+              </div>
+            </div>
+            <div id="removeReturnCalendar" class="mini-cal"></div>
+          </div>
+          <div class="return-usage-col">
+            <label class="field">
+              <span>반납자 (작업자)</span>
+              <input id="removeReturnWorker" type="text" placeholder="반납자 이름" />
+            </label>
+            <label class="field" style="margin-top: 10px;">
+              <span>비고</span>
+              <input id="removeReturnNote" type="text" placeholder="반납 시 특이사항 (선택 입력)" />
+            </label>
+          </div>
+        </div>
+        <div id="removeReturnError" class="error-text hidden"></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" data-close="removeReturnModal" type="button">취소</button>
+          <button class="btn btn-primary" type="submit">반납 완료 저장</button>
         </div>
       </form>
     </div>
@@ -401,6 +468,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261218b"></script>
+  <script src="app.js?v=20261219a"></script>
 </body>
 </html>
