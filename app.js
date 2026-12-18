@@ -952,7 +952,38 @@ function render() {
   $("countOverdue").textContent = `${overdueList.length}개`;
   $("countHistory").textContent = `${pastRentals.length}건`;
 
-  document.querySelectorAll(".tab").forEach((t) => {
+  
+// 상단 통계 카드 클릭 -> 한줄 목록 팝업 + 엑셀 변환
+let statPopupRows = [];
+let statPopupTitle = "";
+window.openStatPopup = function (type) {
+  const v = getComputedViews();
+  let rows = [];
+  if (type === "available") {
+    statPopupTitle = "대여가능 세트";
+    rows = v.availableSets.map((s) => ({ 세트명: s.name, 업체명: s.lastPartner || "-", 출고일: "", 출고자: "", 비고: s.lastInDate && s.lastInDate !== "-" ? `최근 반납 ${s.lastInDate}` : "" }));
+  } else {
+    const list = type === "rented" ? v.rentedList : type === "overdue" ? v.overdueList : v.pastRentals;
+    statPopupTitle = type === "rented" ? "대여중인 세트" : type === "overdue" ? "대여 7일 이상" : "이전 대여 이력";
+    rows = list.map((r) => ({ 세트명: r.setName, 업체명: r.partner_name || "-", 출고일: r.out_date || "", 출고자: r.out_worker || "-", 비고: type === "history" ? `반납 ${r.in_date || ""}` : `${r.days}일째` }));
+  }
+  statPopupRows = rows;
+  $("removeCompTitle").textContent = `${statPopupTitle} (${rows.length}건)`;
+  $("removeCompBody").innerHTML = `
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button type="button" class="btn btn-sm btn-primary" onclick="downloadStatExcel()">엑셀로 변환</button></div>
+    <div class="comp-list">${rows.map((r, i) => `<div class="comp-row"><span class="comp-no">${i + 1}</span><span class="comp-main"><strong>${escapeHtml(r.세트명)}</strong><small>${escapeHtml(r.업체명)} · ${escapeHtml(r.출고일 || "-")} · ${escapeHtml(r.출고자 || "-")}</small></span><span class="comp-qty">${escapeHtml(r.비고)}</span></div>`).join("") || '<div class="empty-state">없음</div>'}</div>`;
+  openModal("removeCompModal");
+};
+window.downloadStatExcel = function () {
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(statPopupRows), statPopupTitle.slice(0, 31));
+  XLSX.writeFile(wb, `${statPopupTitle}_${todayStr()}.xlsx`);
+};
+document.querySelectorAll(".stat-card").forEach((card) => {
+  card.addEventListener("click", () => openStatPopup(card.dataset.tab));
+});
+
+document.querySelectorAll(".tab").forEach((t) => {
     t.classList.toggle("active", t.dataset.tab === state.tab);
   });
 
@@ -1288,7 +1319,7 @@ document.querySelectorAll(".modal-backdrop").forEach((bd) => {
   bd.addEventListener("click", () => bd.closest(".modal").classList.add("hidden"));
 });
 
-document.querySelectorAll(".tab, .stat-card").forEach((btn) => {
+document.querySelectorAll(".tab").forEach((btn) => {
   btn.addEventListener("click", () => {
     state.tab = btn.dataset.tab;
     render();
