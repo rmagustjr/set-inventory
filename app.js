@@ -1578,7 +1578,7 @@ window.openReturnModal = function (rentalId) {
       const cd = setGanapCd(setObj);
       if (!cd) { $("returnChecklist").innerHTML = `<div class="muted-text">가납SET이 연결되지 않아 구성품 체크리스트가 없습니다.</div>`; return; }
       const items = ganapItemsOf(cd);
-      $("returnChecklist").innerHTML = `<div class="usage-header"><span>구성품 체크리스트 (남은 수량 입력 → 사용량 자동 계산)</span></div>
+      $("returnChecklist").innerHTML = `<div class="usage-header"><span>구성품 체크리스트 (남은 수량 입력 → 사용량 자동 계산)</span><button type="button" id="btnAiFill" class="btn btn-sm btn-primary" onclick="aiFillRemaining()">AI로 남은 수량 채우기</button></div>
         <table class="stat-table"><thead><tr><th>품번</th><th>품목명</th><th>기본</th><th>남은 수량</th></tr></thead><tbody>
         ${items.map((it, i) => `<tr><td>${escapeHtml(it.item_cd || "")}</td><td>${escapeHtml(it.item_nm || "")} ${escapeHtml(it.item_size || "")}</td><td>${it.ba_quant ?? 0}</td>
         <td><input type="number" min="0" class="check-remaining" data-idx="${i}" value="${it.ba_quant ?? 0}" style="width:70px" /></td></tr>`).join("")}
@@ -1684,6 +1684,72 @@ $("returnForm").addEventListener("submit", async (e) => {
   await loadData();
 });
 
+
+
+// AI(Gemini) 키 관리: 최대 4명, 이 기기에만 저장
+function loadAiKeys() {
+  try { return JSON.parse(localStorage.getItem("aiKeys") || "[]"); } catch { return []; }
+}
+$("btnAiKeys").addEventListener("click", () => {
+  const keys = loadAiKeys();
+  $("removeCompTitle").textContent = "AI 키 관리 (최대 4명)";
+  $("removeCompBody").innerHTML = `
+    <div class="muted-text" style="margin-bottom:8px">각자 발급받은 Gemini API 키를 등록하세요. 키는 이 기기에만 저장돼요.</div>
+    ${[0,1,2,3].map((i) => `<div class="comp-row">
+      <input type="text" id="aiName-${i}" placeholder="이름" value="${escapeHtml(keys[i]?.name || "")}" style="flex:0 0 90px" />
+      <input type="password" id="aiKey-${i}" placeholder="Gemini API 키" value="${escapeHtml(keys[i]?.key || "")}" style="flex:1;min-width:0" />
+      <label style="font-size:12px"><input type="radio" name="aiActive" value="${i}" ${keys[i]?.active ? "checked" : ""} /> 사용</label>
+    </div>`).join("")}
+    <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px" onclick="saveAiKeys()">저장</button>`;
+  openModal("removeCompModal");
+});
+window.saveAiKeys = function () {
+  const active = document.querySelector('input[name="aiActive"]:checked')?.value;
+  const keys = [0,1,2,3].map((i) => ({
+    name: document.getElementById(`aiName-${i}`).value.trim(),
+    key: document.getElementById(`aiKey-${i}`).value.trim(),
+    active: String(i) === active,
+  })).filter((k) => k.key);
+  if (keys.length && !keys.some((k) => k.active)) keys[0].active = true;
+  localStorage.setItem("aiKeys", JSON.stringify(keys));
+  closeModal("removeCompModal");
+  alert(`AI 키 ${keys.length}개가 저장됐어요.`);
+};
+function activeAiKey() {
+  const keys = loadAiKeys();
+  return keys.find((k) => k.active)?.key || keys[0]?.key || "";
+}
+// 반납 사진 AI 인식으로 남은 수량 채우기
+window.aiFillRemaining = async function () {
+  const key = activeAiKey();
+  if (!key) { alert("먼저 'AI 키 관리'에서 Gemini API 키를 등록하세요."); return; }
+  const file = $("returnPhoto").files[0];
+  if (!file) { alert("입고 사진을 먼저 선택하세요."); return; }
+  const items = JSON.parse($("returnChecklist").dataset.items || "[]");
+  if (!items.length) { alert("구성품 체크리스트가 없습니다."); return; }
+  const btn = $("btnAiFill"); btn.disabled = true; btn.textContent = "AI 인식 중...";
+  try {
+    const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+    const prompt = `사진 속 세트 구성품의 남은 수량을 세어주세요. 구성품 목록(JSON): ${JSON.stringify(items.map((it,i)=>({idx:i,code:it.code,name:it.name,spec:it.spec,base:it.base})))} 각 품목마다 사진에서 보이는 개수(remaining)를 추정해 JSON 배열로만 답하세요. 형식: [{"idx":0,"remaining":2}]`;
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || "image/jpeg", data: String(dataUrl).split(",")[1] } }] }] }),
+    });
+    const json = await resp.json();
+    if (!resp.ok) throw new Error(json.error?.message || "AI 호출 실패");
+    const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+    const arr = JSON.parse(text.match(/\[[\s\S]*\]/)[0]);
+    arr.forEach((r) => {
+      const input = document.querySelector(`.check-remaining[data-idx="${r.idx}"]`);
+      if (input) input.value = Math.max(0, parseInt(r.remaining, 10) || 0);
+    });
+    alert("AI가 남은 수량을 채웠어요. 눈으로 확인 후 저장하세요.");
+  } catch (err) {
+    alert("AI 인식 실패: " + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "AI로 남은 수량 채우기";
+  }
+};
 
 // 사진 업로드 (Supabase Storage: rental-photos 버킷)
 async function uploadRentalPhoto(file, prefix) {
