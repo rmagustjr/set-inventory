@@ -2287,6 +2287,8 @@ $("btnExportExcel").addEventListener("click", () => {
         규격: it.item_size || "",
         단위: it.item_unit || "",
         기본수량: it.ba_quant ?? 0,
+        보험코드: it.ins_code || "",
+        보험수가: it.ins_medical_charge ?? 0,
         소모품: String(it.expendable || "") === "1" ? "예" : "",
       }));
       const sheetName = ("SET구성_" + sel.set_cd).replace(/[\\\/\?\*\[\]:]/g, "_").slice(0, 31);
