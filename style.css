@@ -920,3 +920,10 @@ tr.has-partner-accent td:first-child {
   .return-info-box { flex-direction: column; align-items: flex-start; gap: 4px; }
   .partner-pill { white-space: normal; }
 }
+.comp-list { display:flex; flex-direction:column; }
+.comp-row { display:flex; align-items:center; gap:10px; padding:8px 4px; border-bottom:1px solid var(--border); }
+.comp-no { flex:0 0 24px; text-align:center; font-size:11px; font-weight:700; color:var(--muted); }
+.comp-main { flex:1; min-width:0; display:flex; flex-direction:column; }
+.comp-main strong { font-size:13px; }
+.comp-main small { font-size:11px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.comp-qty { flex:0 0 auto; font-weight:800; font-size:14px; color:var(--primary); background:#eff6ff; border-radius:999px; padding:3px 10px; }

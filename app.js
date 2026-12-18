@@ -665,8 +665,6 @@ function renderGanapDetail() {
           <td><input type="text" data-idx="${idx}" data-field="item_size" value="${escapeHtml(it.item_size || "")}" /></td>
           <td style="width:56px"><input type="text" data-idx="${idx}" data-field="item_unit" value="${escapeHtml(it.item_unit || "")}" /></td>
           <td style="width:64px"><input type="number" data-idx="${idx}" data-field="ba_quant" value="${it.ba_quant ?? 0}" /></td>
-          <td><input type="text" data-idx="${idx}" data-field="ins_code" value="${escapeHtml(it.ins_code || "")}" /></td>
-          <td style="width:84px"><input type="number" data-idx="${idx}" data-field="ins_medical_charge" value="${it.ins_medical_charge ?? 0}" /></td>
           <td style="width:56px"><input type="text" data-idx="${idx}" data-field="expendable" value="${escapeHtml(it.expendable || "")}" /></td>
           <td style="width:46px"><button type="button" class="btn btn-sm btn-ghost" onclick="ganapRemoveRow(${idx})">&times;</button></td>
         </tr>`
@@ -682,8 +680,6 @@ function renderGanapDetail() {
           <td>${escapeHtml(it.item_size || "")}</td>
           <td>${escapeHtml(it.item_unit || "")}</td>
           <td>${it.ba_quant ?? 0}</td>
-          <td>${escapeHtml(it.ins_code || "")}</td>
-          <td>${it.ins_medical_charge ?? 0}</td>
           <td>${String(it.expendable || "") === "1" ? "예" : ""}</td>
         </tr>`
       )
@@ -707,10 +703,7 @@ window.selectGanapSet = function (setCd) {
   $("removeCompTitle").textContent = `${set.set_nm || setCd} 구성`;
   $("removeCompBody").innerHTML = `
     <div class="return-info-box"><strong>${escapeHtml(set.set_cd)}</strong><span>${escapeHtml(set.set_nm || "")}</span><span class="muted-text">품목 ${items.length}종 · 총 수량 ${totalQty}</span></div>
-    <div class="table-wrap"><table class="data-table">
-      <thead><tr><th>순번</th><th>품번</th><th>품목명</th><th>규격</th><th>단위</th><th>기본수량</th><th>소모품</th></tr></thead>
-      <tbody>${items.map((it, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(it.item_cd || "")}</td><td>${escapeHtml(it.item_nm || "")}</td><td>${escapeHtml(it.item_size || "")}</td><td>${escapeHtml(it.item_unit || "")}</td><td><strong>${it.ba_quant ?? ""}</strong></td><td>${escapeHtml(it.expendable || "")}</td></tr>`).join("")}</tbody>
-    </table></div>`;
+    <div class="comp-list">${items.map((it, i) => `<div class="comp-row"><span class="comp-no">${i + 1}</span><span class="comp-main"><strong>${escapeHtml(it.item_cd || "")}</strong><small>${escapeHtml(it.item_nm || "")} ${escapeHtml(it.item_size || "")}</small></span><span class="comp-qty">${it.ba_quant ?? ""}${escapeHtml(it.item_unit || "")}</span></div>`).join("")}</div>`;
   openModal("removeCompModal");
 };
 
@@ -1240,10 +1233,7 @@ window.openRemoveComposition = async function (removeSetId) {
   const totalQty = items.reduce((sum, it) => sum + (Number(it.ba_quant) || 0), 0);
   body.innerHTML = `
     <div class="return-info-box"><strong>${escapeHtml(set.set_cd)}</strong><span>${escapeHtml(set.set_nm || "")}</span><span class="muted-text">품목 ${items.length}종 · 총 수량 ${totalQty}</span></div>
-    <div class="table-wrap"><table class="data-table">
-      <thead><tr><th>순번</th><th>품번</th><th>품목명</th><th>규격</th><th>단위</th><th>수량</th></tr></thead>
-      <tbody>${items.map((it, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(it.item_cd || "")}</td><td>${escapeHtml(it.item_nm || "")}</td><td>${escapeHtml(it.item_size || "")}</td><td>${escapeHtml(it.item_unit || "")}</td><td><strong>${it.ba_quant ?? ""}</strong></td></tr>`).join("")}</tbody>
-    </table></div>`;
+    <div class="comp-list">${items.map((it, i) => `<div class="comp-row"><span class="comp-no">${i + 1}</span><span class="comp-main"><strong>${escapeHtml(it.item_cd || "")}</strong><small>${escapeHtml(it.item_nm || "")} ${escapeHtml(it.item_size || "")}</small></span><span class="comp-qty">${it.ba_quant ?? ""}${escapeHtml(it.item_unit || "")}</span></div>`).join("")}</div>`;
 };
 
 function renderRemoveLogs() {
@@ -2297,8 +2287,6 @@ $("btnExportExcel").addEventListener("click", () => {
         규격: it.item_size || "",
         단위: it.item_unit || "",
         기본수량: it.ba_quant ?? 0,
-        보험코드: it.ins_code || "",
-        보험수가: it.ins_medical_charge ?? 0,
         소모품: String(it.expendable || "") === "1" ? "예" : "",
       }));
       const sheetName = ("SET구성_" + sel.set_cd).replace(/[\\\/\?\*\[\]:]/g, "_").slice(0, 31);
