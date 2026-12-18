@@ -955,3 +955,9 @@ tr.has-partner-accent td:first-child {
 .stat-gray { background:#f8fafc; border-color:#94a3b8; }
 .stat-gray .stat-label { color:#475569; font-weight:800; }
 .stat-card .stat-value { font-size:26px; }
+.stat-table { width:100%; border-collapse:collapse; font-size:13px; }
+.stat-table th { text-align:left; font-size:11px; color:var(--muted); padding:6px 4px; border-bottom:2px solid var(--border); white-space:nowrap; }
+.stat-table td { padding:9px 4px; border-bottom:1px solid var(--border); vertical-align:middle; }
+.stat-table td:first-child { font-size:14px; }
+.c-partner { color:#2563eb; font-weight:700; }
+.c-date { color:#b45309; font-weight:700; white-space:nowrap; }
