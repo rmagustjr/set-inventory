@@ -943,3 +943,4 @@ tr.has-partner-accent td:first-child {
 .tabs .tab:nth-child(4).active { background:#475569; border-color:#475569; }
 .tabs .tab:nth-child(5).active { background:#7c3aed; border-color:#7c3aed; }
 .tabs .tab:nth-child(6).active { background:#b45309; border-color:#b45309; }
+.comp-qty-sub { font-size:11px; color:#7c3aed; font-weight:700; margin-top:2px; text-align:right; }

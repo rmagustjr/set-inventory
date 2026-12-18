@@ -1123,6 +1123,7 @@ document.querySelectorAll(".tab").forEach((t) => {
       })
       .join("");
   } else if (state.tab === "remove") {
+    if (!state.ganapLoaded) ensureGanapLoaded().then(() => { if (state.tab === "remove") render(); });
     const sub = state.removeSubtab;
     if (sub === "rented") {
       rows = filterBySearch(remViews.activeOut, ["itemName", "partner_name", "worker_name", "note"]);
@@ -1137,7 +1138,7 @@ document.querySelectorAll(".tab").forEach((t) => {
           const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
           return `<tr class="has-partner-accent ${isOver ? "row-overdue" : ""}" ${accentStyle}>
           <td>${idx + 1}</td>
-          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
+          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button><div class="comp-qty-sub">${compQtyText(l.itemName)}</div></td>
           <td>${renderPartnerBadge(l.partner_name)}</td>
           <td>${escapeHtml(l.tx_date)}</td>
           <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${l.days}일째</span></td>
@@ -1174,7 +1175,7 @@ document.querySelectorAll(".tab").forEach((t) => {
           <td>${escapeHtml(l.tx_date)}</td>
           <td>${escapeHtml(l.in_date || "-")}</td>
           <td>${kindBadge}</td>
-          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
+          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button><div class="comp-qty-sub">${compQtyText(l.itemName)}</div></td>
           <td>${l.qty}개</td>
           <td>${renderPartnerBadge(l.partner_name)}</td>
           <td>${escapeHtml(l.worker_name || "-")}</td>
@@ -1198,7 +1199,7 @@ document.querySelectorAll(".tab").forEach((t) => {
         .map(
           (item, idx) => `<tr>
           <td>${idx + 1}</td>
-          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${item.id}')">${escapeHtml(item.name)}</button></td>
+          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${item.id}')">${escapeHtml(item.name)}</button><div class="comp-qty-sub">${compQtyText(item.name)}</div></td>
           <td><strong>${item.base_stock ?? 0}개</strong></td>
           <td>${escapeHtml(item.note || "-")}</td>
           ${
@@ -1217,6 +1218,16 @@ document.querySelectorAll(".tab").forEach((t) => {
   empty.classList.toggle("hidden", rows.length > 0);
 }
 
+
+
+function compQtyText(name) {
+  if (name === "Screw Driver Handle") return "공용 기구 IS08-01";
+  const setCd = REMOVE_SET_MAP[name];
+  if (!setCd || !state.ganapLoaded) return "";
+  const items = ganapItemsOf(setCd);
+  const total = items.reduce((sum, it) => sum + (Number(it.ba_quant) || 0), 0);
+  return `구성품 ${items.length}종 · 총 ${total}개`;
+}
 
 // 리무브세트 구성 보기: 품목명 -> 가납SET(Remove/Removal) 매핑
 const REMOVE_SET_MAP = {
@@ -1284,7 +1295,7 @@ function renderRemoveLogs() {
       return `<tr class="has-partner-accent" ${accentStyle}>
       <td>${escapeHtml(l.tx_date)}</td>
       <td><span class="badge ${l.tx_type === "IN" ? "badge-editor" : "badge-warn"}">${l.tx_type === "IN" ? "입고 (+)" : "출고 (-)"}</span></td>
-      <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
+      <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button><div class="comp-qty-sub">${compQtyText(l.itemName)}</div></td>
       <td>${l.qty}개</td>
       <td>${renderPartnerBadge(l.partner_name)}</td>
       <td>${escapeHtml(l.note || "-")}</td>
