@@ -1261,6 +1261,7 @@ const REMOVE_SET_MAP = {
   "PFN Nail 신형": "OTS-PFNR.02",
   "Radius": "OTS-RADIUS02",
   "Small": "OTS-Small Novle.03",
+  "Small Novel": "OTS-Small Novle.03",
   "Large Tibia": "OTS-TIBIA.05",
   "Large Femur": "OTS-FEMUR.03",
   "EF mini": "OTS-EF MINI.02",
