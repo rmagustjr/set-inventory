@@ -971,3 +971,9 @@ tr.has-partner-accent td:first-child {
 .more-menu{left:0;right:auto}
 @media(max-width:640px){.actions{display:grid;grid-template-columns:1fr auto auto}.actions .ac-wrap{grid-column:auto}.actions .btn{width:auto;padding:0 14px}}
 .more-menu{left:auto;right:0}
+.topbar{background:linear-gradient(135deg,#1e2a5a,#2b3a7a);color:#fff}
+.topbar h1{color:#fff;font-size:22px!important;flex-wrap:nowrap!important}
+.topbar h1 img{height:30px!important;margin-left:auto}
+.brand-icon{display:none}
+.subtitle{display:none}
+.role-badge,.badge{color:#fff}
