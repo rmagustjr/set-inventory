@@ -1014,3 +1014,11 @@ tr:has(.row-checkbox:checked) *{color:#fff!important}
 .data-table td::before{display:none!important}
 }
 @media(max-width:640px){.data-table th:first-child,.data-table td:first-child{display:none}}
+@media(max-width:640px){
+table.data-table{display:table!important}
+table.data-table thead{display:table-header-group!important}
+table.data-table tbody{display:table-row-group!important}
+table.data-table tr{display:table-row!important}
+table.data-table td,table.data-table th{display:table-cell!important;width:auto}
+table.data-table th:nth-child(2),table.data-table td:nth-child(2){display:none!important}
+}
