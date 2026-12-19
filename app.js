@@ -1141,7 +1141,7 @@ document.querySelectorAll(".tab").forEach((t) => {
         <td>${escapeHtml(r.partner_name || "-")}</td>
         <td>${escapeHtml(formatOutDate(r))}</td>
         <td>${escapeHtml(r.in_date)}</td>
-        <td class="usage-cell">${escapeHtml(r.usageText)}${photoBtn(r)}</td>
+        <td><button class="btn btn-sm btn-outline" onclick="showLastInfo('사용량','${escapeHtml(r.setName)}','${escapeHtml(r.usageText)}')">사용량</button>${photoBtn(r)}</td>
         ${
           state.isEditor
             ? `<td><button class="btn btn-sm btn-ghost" onclick="openEditRental('${r.id}')">수정</button></td>`
