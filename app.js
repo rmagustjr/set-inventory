@@ -1774,7 +1774,7 @@ function activeAiKey() {
 window.aiCheckOutPhoto = async function () {
   const files = [...$("rentalPhoto").files];
   if (!files.length) { alert("출고 사진을 먼저 선택하세요."); return; }
-  const set = state.sets.find((x) => x.id === $("rentalSetId").value);
+  const set = state.sets.find((x) => String(x.id) === String($("rentalSetId").value));
   const cd = set ? setGanapCd(set) : "";
   if (!cd) { alert("이 세트에 가납SET이 연결되어 있지 않아요."); return; }
   await ensureGanapLoaded();
@@ -2227,20 +2227,41 @@ $("btnSetGanapLink").addEventListener("click", async () => {
   openModal("removeCompModal");
 });
 window.saveSetGanapLinks = async function () {
+  const changed = [];
   for (const set of state.sets.filter((x) => x.is_active)) {
     const cd = (document.getElementById(`link-${set.id}`)?.value || "").split("·")[0].trim();
-    if (cd && cd === setGanapCd(set)) continue;
-    let { error } = await sb.from("sets").update({ ganap_set_cd: cd || null }).eq("id", set.id);
-    if (error) {
+    if (cd && !state.ganapSets.some((g) => g.set_cd === cd)) { alert(`${set.name}: 등록되지 않은 가납SET 코드예요 (${cd})`); return; }
+    if (cd === setGanapCd(set)) continue;
+    if (cd && !state.ganapSets.some((g) => g.set_cd === cd)) {
+      alert(`${set.name}: '${cd}'는 등록된 가납SET 코드가 아니에요. 목록에서 선택해 주세요.`);
+      return;
+    }
+    const first = await sb.from("sets").update({ ganap_set_cd: cd || null }).eq("id", set.id).select("id,ganap_set_cd");
+    if (!first.error && !(first.data && first.data.length)) {
+      alert("저장 권한이 없어 연결이 저장되지 않았어요. 입력자 로그인 상태를 확인하세요.");
+      return;
+    }
+    if (first.error) {
       const note = String(set.note || "").replace(/\[GANAP:[^\]]+\]\s?/, "");
       const res = await sb.from("sets").update({ note: cd ? `[GANAP:${cd}] ${note}`.trim() : note }).eq("id", set.id).select("id,note");
       if (res.error) { alert("저장 실패: " + res.error.message); return; }
-      if (cd && !(res.data && res.data.length)) { alert("저장 권한이 없어 연결이 저장되지 않았어요. 입력자 로그인 상태를 확인하세요."); return; }
+      if (!(res.data && res.data.length)) { alert("저장 권한이 없어 연결이 저장되지 않았어요. 입력자 로그인 상태를 확인하세요."); return; }
     }
+    changed.push({ id: set.id, name: set.name, cd });
   }
   closeModal("removeCompModal");
   await loadData();
-  alert("연결이 저장됐어요.");
+  const failed = changed.filter((c) => {
+    const saved = state.sets.find((x) => String(x.id) === String(c.id));
+    return !saved || setGanapCd(saved) !== c.cd;
+  });
+  if (failed.length) {
+    alert(`연결이 저장되지 않은 세트: ${failed.map((c) => c.name).join(", ")}`);
+    return;
+  }
+  const check = await sb.from("sets").select("name,note").eq("is_active", true);
+  const saved = (check.data || []).filter((x) => /\[GANAP:/.test(x.note || "")).length;
+  alert(`연결이 저장됐어요. (연결된 세트 ${saved}개)`);
 };
 
 // Remove set 입출고
