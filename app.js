@@ -2217,7 +2217,7 @@ window.saveRemoveItem = async function (id) {
   if (!name) { alert("품목명을 입력하세요."); return; }
   if (Number.isNaN(base_stock) || base_stock < 0) { alert("재고 수량은 0 이상이어야 합니다."); return; }
   const { error } = await sb.from("remove_sets")
-    .update({ name, base_stock, note, updated_at: new Date().toISOString() }).eq("id", id);
+    .update({ name, base_stock, updated_at: new Date().toISOString() }).eq("id", id);
   if (error) { alert("저장 실패: " + error.message); return; }
   await loadData();
   alert("저장됐어요.");
