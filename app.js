@@ -1059,7 +1059,7 @@ document.querySelectorAll(".tab").forEach((t) => {
     thead.innerHTML = `<tr>
       ${
         state.isEditor
-          ? `<th><input id="chkAllSets" class="row-checkbox" type="checkbox" ${allChecked ? "checked" : ""} title="전체 선택" /></th>`
+          ? `<th></th>`
           : ""
       }
       <th>세트명</th><th>상태</th><th>최근</th>
