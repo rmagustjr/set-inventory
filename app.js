@@ -1062,7 +1062,7 @@ document.querySelectorAll(".tab").forEach((t) => {
           ? `<th><input id="chkAllSets" class="row-checkbox" type="checkbox" ${allChecked ? "checked" : ""} title="전체 선택" /></th>`
           : ""
       }
-      <th>번호</th><th>세트명</th><th>상태</th><th>최근 거래처</th><th>최근 반납일</th><th>비고</th>
+      <th>세트명</th><th>상태</th><th>최근</th><th>비고</th>
       ${state.isEditor ? "<th>작업</th>" : ""}
     </tr>`;
     tbody.innerHTML = rows
@@ -1073,11 +1073,9 @@ document.querySelectorAll(".tab").forEach((t) => {
             ? `<td><input class="row-checkbox" type="checkbox" ${state.selectedSetIds.has(s.id) ? "checked" : ""} onchange="toggleSetSelection('${s.id}', this.checked)" /></td>`
             : ""
         }
-        <td>${idx + 1}</td>
         <td><strong>${escapeHtml(s.name)}</strong></td>
         <td><span class="badge badge-editor">대여가능</span></td>
-        <td>${renderPartnerBadge(s.lastPartner)}</td>
-        <td>${escapeHtml(s.lastInDate)}</td>
+        <td><button class="btn btn-sm btn-outline" onclick="showLastInfo('${escapeHtml(s.name)}','${escapeHtml(s.lastPartner || "-")}','${escapeHtml(s.lastInDate || "-")}')">최근</button></td>
         <td>${escapeHtml(cleanMemo(s.note) )}</td>
         ${
           state.isEditor
@@ -2930,3 +2928,5 @@ attachAutocomplete($("removeTxPartner"), $("removeTxPartnerAcList"), getPartnerS
 
 $("btnMore")?.addEventListener("click", (e) => { e.stopPropagation(); $("moreMenu").classList.toggle("hidden"); });
 document.addEventListener("click", (e) => { if (!e.target.closest(".more-wrap")) $("moreMenu")?.classList.add("hidden"); });
+
+window.showLastInfo=function(name,partner,date){$("removeCompTitle").textContent=name;$("removeCompBody").innerHTML=`<div style="font-size:16px;line-height:2">최근 거래처: <b>${partner}</b><br>최근 반납일: <b>${date}</b></div>`;openModal("removeCompModal");};

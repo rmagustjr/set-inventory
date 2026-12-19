@@ -1022,3 +1022,4 @@ table.data-table tr{display:table-row!important}
 table.data-table td,table.data-table th{display:table-cell!important;width:auto}
 table.data-table th:nth-child(2),table.data-table td:nth-child(2){display:none!important}
 }
+@media(max-width:640px){table.data-table td,table.data-table th{font-size:14px!important}table.data-table th:nth-child(2),table.data-table td:nth-child(2){display:table-cell!important}}
