@@ -1751,6 +1751,46 @@ function activeAiKey() {
   const keys = loadAiKeys();
   return keys.find((k) => k.active)?.key || keys[0]?.key || "";
 }
+
+window.aiCheckOutPhoto = async function () {
+  const file = $("rentalPhoto").files[0];
+  if (!file) { alert("출고 사진을 먼저 선택하세요."); return; }
+  const set = state.sets.find((x) => x.id === $("rentalSetId").value);
+  const cd = set ? setGanapCd(set) : "";
+  if (!cd) { alert("이 세트에 가납SET이 연결되어 있지 않아요."); return; }
+  await ensureGanapLoaded();
+  const items = ganapItemsOf(cd);
+  if (!items.length) { alert("구성품이 없습니다."); return; }
+  const allKeys = loadAiKeys();
+  const ordered = [...allKeys.filter((k) => k.active), ...allKeys.filter((k) => !k.active)];
+  if (!ordered.length) { alert("먼저 'AI 키 관리'에서 Gemini API 키를 등록하세요."); return; }
+  const btn = $("btnAiCheckOut"); btn.disabled = true; btn.textContent = "AI 확인 중...";
+  try {
+    const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+    const list = items.map((it, i) => ({ idx: i, code: it.item_cd, name: it.item_nm, spec: it.item_size, base: Number(it.ba_quant) || 0 }));
+    const prompt = `출고 전 세트 사진입니다. 구성품 목록(JSON): ${JSON.stringify(list)} 각 품목마다 사진에서 보이는 개수(found)를 세어 JSON 배열로만 답하세요. 형식: [{"idx":0,"found":2}]`;
+    let json = null, lastErr = "";
+    for (const k of ordered) {
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(k.key)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || "image/jpeg", data: String(dataUrl).split(",")[1] } }] }] }),
+      });
+      json = await resp.json();
+      if (resp.ok) break;
+      lastErr = json.error?.message || "AI 호출 실패"; json = null;
+    }
+    if (!json) throw new Error(lastErr);
+    const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+    const arr = JSON.parse(text.match(/\[[\s\S]*\]/)[0]);
+    const missing = [];
+    arr.forEach((r) => { const it = list[r.idx]; if (it && (parseInt(r.found,10)||0) < it.base) missing.push(`${it.code} ${it.name} ${it.spec||""} 기준 ${it.base}개 / 사진 ${parseInt(r.found,10)||0}개`); });
+    $("aiCheckOutResult").innerHTML = missing.length
+      ? `<div style="color:#dc2626;font-weight:700">빠진 것 같아요 (${missing.length}종)</div>` + missing.map((m) => `<div style="font-size:13px">${escapeHtml(m)}</div>`).join("")
+      : `<div style="color:#059669;font-weight:800">빠진 구성품이 없어 보여요.</div>`;
+  } catch (err) {
+    alert("AI 확인 실패: " + err.message);
+  } finally { btn.disabled = false; btn.textContent = "AI로 빠진 구성품 확인"; }
+};
 // 반납 사진 AI 인식으로 남은 수량 채우기
 window.aiFillRemaining = async function () {
   const allKeys = loadAiKeys();
