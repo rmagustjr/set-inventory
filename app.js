@@ -2884,3 +2884,6 @@ attachAutocomplete($("removeTxPartner"), $("removeTxPartnerAcList"), getPartnerS
   obs.observe(document.body, { childList: true, subtree: true });
   labelAll();
 })();
+
+$("btnMore")?.addEventListener("click", (e) => { e.stopPropagation(); $("moreMenu").classList.toggle("hidden"); });
+document.addEventListener("click", (e) => { if (!e.target.closest(".more-wrap")) $("moreMenu")?.classList.add("hidden"); });

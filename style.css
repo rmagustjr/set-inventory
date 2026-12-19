@@ -961,3 +961,10 @@ tr.has-partner-accent td:first-child {
 .stat-table td:first-child { font-size:14px; }
 .c-partner { color:#2563eb; font-weight:700; }
 .c-date { color:#b45309; font-weight:700; white-space:nowrap; }
+
+.actions{display:flex;gap:8px;align-items:center}
+.actions .ac-wrap{flex:1;min-width:0}
+.more-wrap{position:relative}
+.more-menu{position:absolute;right:0;top:48px;z-index:50;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:8px;display:flex;flex-direction:column;gap:6px;min-width:180px}
+.more-menu.hidden{display:none}
+@media(max-width:640px){.actions{display:flex}.actions .ac-wrap{grid-column:auto}}

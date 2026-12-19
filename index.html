@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
   <title>세트 제품 수불 관리</title>
-  <link rel="stylesheet" href="style.css?v=20261219ap" />
+  <link rel="stylesheet" href="style.css?v=20261219aq" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -62,12 +62,15 @@
           <div id="searchAcList" class="ac-list hidden"></div>
         </div>
         <button id="btnNewRental" class="btn btn-primary editor-only set-tab-only hidden" type="button">+ 출고 등록</button>
+        <div class="more-wrap"><button id="btnMore" class="btn btn-outline" type="button">설정 ▾</button>
+        <div id="moreMenu" class="more-menu hidden">
         <button id="btnSetGanapLink" class="btn btn-outline editor-only set-tab-only hidden" type="button">가납SET 연결</button>
         <button id="btnNewSet" class="btn btn-outline editor-only set-tab-only hidden" type="button">+ 세트 추가</button>
         <button id="btnNewRemoveTx" class="btn btn-primary editor-only remove-tab-only hidden" type="button">+ 입출고 등록</button>
         <button id="btnNewRemoveItem" class="btn btn-outline editor-only remove-tab-only hidden" type="button">+ 품목 추가</button>
         <button id="btnAiKeys" class="btn btn-outline" type="button">AI 키 관리</button>
         <button id="btnExportExcel" class="btn btn-excel" type="button">엑셀 다운로드</button>
+        </div></div>
       </div>
     </section>
 
@@ -596,6 +599,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261219ap"></script>
+  <script src="app.js?v=20261219aq"></script>
 </body>
 </html>
