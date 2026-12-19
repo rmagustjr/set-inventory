@@ -1022,7 +1022,6 @@ document.querySelectorAll(".tab").forEach((t) => {
 
   const isRemoveTab = state.tab === "remove";
   $("removeSubTabs").classList.toggle("hidden", !isRemoveTab);
-  $("btnOverdueReport")?.classList.toggle("hidden", state.tab !== "history");
   $("remCountAvailable").textContent = remViews.available.length;
   $("remCountRented").textContent = remViews.activeOut.length;
   $("remCountHistory").textContent = remViews.history.length;
