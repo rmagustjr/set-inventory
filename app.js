@@ -423,15 +423,15 @@ async function refreshAuth() {
     btnAuth.textContent = "입력자 로그인";
     state.selectedSetIds.clear();
   } else if (state.isAdmin) {
-    badge.textContent = `관리자 · ${state.user.email}`;
+    badge.textContent = `관리자 · ${(state.user.email === "rmagustjr@gmail.com" ? "Elon K" : state.user.email)}`;
     badge.className = "badge badge-admin";
     btnAuth.textContent = "로그아웃";
   } else if (state.isEditor) {
-    badge.textContent = `입력 권한 · ${state.user.email}`;
+    badge.textContent = `입력 권한 · ${(state.user.email === "rmagustjr@gmail.com" ? "Elon K" : state.user.email)}`;
     badge.className = "badge badge-editor";
     btnAuth.textContent = "로그아웃";
   } else {
-    badge.textContent = `읽기 전용 · ${state.user.email}`;
+    badge.textContent = `읽기 전용 · ${(state.user.email === "rmagustjr@gmail.com" ? "Elon K" : state.user.email)}`;
     badge.className = "badge badge-warn";
     btnAuth.textContent = "로그아웃";
     state.selectedSetIds.clear();
