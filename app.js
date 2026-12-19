@@ -1091,7 +1091,7 @@ document.querySelectorAll(".tab").forEach((t) => {
           <td>${escapeHtml(formatOutDate(r))}</td>
           <td>${escapeHtml(r.out_worker || "-")}</td>
           <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${r.days}일째</span></td>
-          <td>${escapeHtml(r.memo || "-")}</td>
+          <td>${escapeHtml(cleanMemo(r.memo))}${photoBtn(r)}</td>
           ${
             state.isEditor
               ? `<td>
@@ -1125,7 +1125,7 @@ document.querySelectorAll(".tab").forEach((t) => {
         <td class="usage-cell">${escapeHtml(r.usageText)}</td>
         <td>${escapeHtml(r.out_worker || "-")}</td>
         <td>${escapeHtml(r.in_worker || "-")}</td>
-        <td>${escapeHtml(r.memo || "-")}</td>
+        <td>${escapeHtml(cleanMemo(r.memo))}${photoBtn(r)}</td>
         ${
           state.isEditor
             ? `<td><button class="btn btn-sm btn-ghost" onclick="openEditRental('${r.id}')">수정</button></td>`
@@ -1788,6 +1788,27 @@ async function uploadRentalPhoto(file, prefix) {
   const json = await resp.json().catch(() => ({}));
   if (!resp.ok || !json.secure_url) throw new Error("사진 저장 실패: " + (json.error?.message || resp.status));
   return json.secure_url;
+}
+
+window.showRentalPhotos = function (rentalId) {
+  const r = state.rentals.find((x) => x.id === rentalId);
+  if (!r) return;
+  const out = photoUrlFromMemo(r.memo, "OUT_PHOTO");
+  const inn = photoUrlFromMemo(r.memo, "IN_PHOTO");
+  $("removeCompTitle").textContent = "출고·입고 사진";
+  $("removeCompBody").innerHTML = `
+    ${out ? `<div class="muted-text">출고 사진</div><img src="${out}" style="width:100%;border-radius:8px;margin:4px 0 12px" />` : ""}
+    ${inn ? `<div class="muted-text">입고 사진</div><img src="${inn}" style="width:100%;border-radius:8px;margin:4px 0" />` : ""}
+    ${!out && !inn ? '<div class="empty-state">저장된 사진이 없습니다.</div>' : ""}`;
+  openModal("removeCompModal");
+};
+function photoBtn(r) {
+  if (!r || r.isRemove) return "";
+  const has = photoUrlFromMemo(r.memo, "OUT_PHOTO") || photoUrlFromMemo(r.memo, "IN_PHOTO");
+  return has ? ` <button class="btn btn-sm btn-primary" onclick="showRentalPhotos('${r.id}')">사진</button>` : "";
+}
+function cleanMemo(memo) {
+  return String(memo || "").replace(/\[(OUT|IN)_PHOTO:[^\]]+\]/g, "").trim() || "-";
 }
 function photoUrlFromMemo(memo, tag) {
   const m = String(memo || "").match(new RegExp(`\\[${tag}:([^\\]]+)\\]`));
