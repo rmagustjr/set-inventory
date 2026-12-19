@@ -2229,12 +2229,13 @@ $("btnSetGanapLink").addEventListener("click", async () => {
 window.saveSetGanapLinks = async function () {
   for (const set of state.sets.filter((x) => x.is_active)) {
     const cd = (document.getElementById(`link-${set.id}`)?.value || "").split("·")[0].trim();
-    if (cd === setGanapCd(set)) continue;
+    if (cd && cd === setGanapCd(set)) continue;
     let { error } = await sb.from("sets").update({ ganap_set_cd: cd || null }).eq("id", set.id);
     if (error) {
       const note = String(set.note || "").replace(/\[GANAP:[^\]]+\]\s?/, "");
-      const res = await sb.from("sets").update({ note: cd ? `[GANAP:${cd}] ${note}`.trim() : note }).eq("id", set.id);
+      const res = await sb.from("sets").update({ note: cd ? `[GANAP:${cd}] ${note}`.trim() : note }).eq("id", set.id).select("id,note");
       if (res.error) { alert("저장 실패: " + res.error.message); return; }
+      if (cd && !(res.data && res.data.length)) { alert("저장 권한이 없어 연결이 저장되지 않았어요. 입력자 로그인 상태를 확인하세요."); return; }
     }
   }
   closeModal("removeCompModal");
