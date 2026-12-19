@@ -1790,6 +1790,22 @@ async function uploadRentalPhoto(file, prefix) {
   return json.secure_url;
 }
 
+
+window.shareRentalPhoto = async function (rentalId) {
+  const r = state.rentals.find((x) => x.id === rentalId);
+  const url = photoUrlFromMemo(r?.memo, "OUT_PHOTO") || photoUrlFromMemo(r?.memo, "IN_PHOTO");
+  const set = state.sets.find((x) => x.id === r?.set_id);
+  const text = `[세트 출고] ${set?.name || ""} ${r?.partner_name || ""} ${r?.out_date || ""}`.trim();
+  try {
+    if (url && navigator.canShare) {
+      const blob = await (await fetch(url)).blob();
+      const file = new File([blob], "set-photo.jpg", { type: blob.type || "image/jpeg" });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+    }
+    if (navigator.share) { await navigator.share({ text, url }); return; }
+    alert("이 기기에서는 공유를 지원하지 않아요.");
+  } catch (e) { if (e.name !== "AbortError") alert("공유 실패: " + e.message); }
+};
 window.showRentalPhotos = function (rentalId) {
   const r = state.rentals.find((x) => x.id === rentalId);
   if (!r) return;
@@ -1799,7 +1815,7 @@ window.showRentalPhotos = function (rentalId) {
   $("removeCompBody").innerHTML = `
     ${out ? `<div class="muted-text">출고 사진</div><img src="${out}" style="width:100%;border-radius:8px;margin:4px 0 12px" />` : ""}
     ${inn ? `<div class="muted-text">입고 사진</div><img src="${inn}" style="width:100%;border-radius:8px;margin:4px 0" />` : ""}
-    ${!out && !inn ? '<div class="empty-state">저장된 사진이 없습니다.</div>' : ""}`;
+    ${!out && !inn ? '<div class="empty-state">저장된 사진이 없습니다.</div>' : `<button type="button" class="btn btn-primary" style="width:100%" onclick="shareRentalPhoto('${rentalId}')">카카오톡으로 공유</button>`}`;
   openModal("removeCompModal");
 };
 function photoBtn(r) {
