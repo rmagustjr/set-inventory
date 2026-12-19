@@ -989,6 +989,29 @@ window.downloadStatExcel = function () {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(statPopupRows), statPopupTitle.slice(0, 31));
   XLSX.writeFile(wb, `${statPopupTitle}_${todayStr()}.xlsx`);
 };
+
+let overdueReportRows = [];
+window.openOverdueReport = function () {
+  const items = state.rentals.map((r) => {
+    const days = Math.max(0, diffDays(r.out_date, r.in_date || todayStr()));
+    return { partner: r.partner_name || "-", setName: state.sets.find((x) => x.id === r.set_id)?.name || "-", out: r.out_date || "-", inn: r.in_date || "미반납", days };
+  }).filter((x) => x.days >= 7);
+  const counts = {};
+  items.forEach((x) => counts[x.partner] = (counts[x.partner] || 0) + 1);
+  items.sort((a, b) => counts[b.partner] - counts[a.partner] || a.partner.localeCompare(b.partner) || b.days - a.days);
+  overdueReportRows = items.map((x) => ({ 업체명: x.partner, 총횟수: counts[x.partner], 세트명: x.setName, 출고일: x.out, 반납일: x.inn, 경과일: x.days }));
+  $("removeCompTitle").textContent = "7일 이상 장기 미반납 업체별";
+  $("removeCompBody").innerHTML = `
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button type="button" class="btn btn-sm btn-primary" onclick="downloadOverdueExcel()">엑셀로 변환</button></div>
+    <table class="stat-table"><thead><tr><th>업체명</th><th>총횟수</th><th>세트명</th><th>출고일</th><th>반납일</th><th>경과일</th></tr></thead>
+    <tbody>${overdueReportRows.map((r) => `<tr><td style="color:#2563eb;font-weight:800">${escapeHtml(r.업체명)}</td><td><span class="badge badge-danger">${r.총횟수}회</span></td><td><strong>${escapeHtml(r.세트명)}</strong></td><td class="c-date">${escapeHtml(r.출고일)}</td><td>${escapeHtml(r.반납일)}</td><td><span class="badge badge-danger">${r.경과일}일</span></td></tr>`).join("") || '<tr><td colspan="6">없음</td></tr>'}</tbody></table>`;
+  openModal("removeCompModal");
+};
+window.downloadOverdueExcel = function () {
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(overdueReportRows), "장기미반납업체별");
+  XLSX.writeFile(wb, `장기미반납업체별_${todayStr()}.xlsx`);
+};
 document.querySelectorAll(".stat-card").forEach((card) => {
   card.addEventListener("click", () => openStatPopup(card.dataset.tab));
 });
@@ -999,6 +1022,7 @@ document.querySelectorAll(".tab").forEach((t) => {
 
   const isRemoveTab = state.tab === "remove";
   $("removeSubTabs").classList.toggle("hidden", !isRemoveTab);
+  $("btnOverdueReport")?.classList.toggle("hidden", state.tab !== "history");
   $("remCountAvailable").textContent = remViews.available.length;
   $("remCountRented").textContent = remViews.activeOut.length;
   $("remCountHistory").textContent = remViews.history.length;

@@ -932,16 +932,16 @@ tr.has-partner-accent td:first-child {
 .tabs .tab { font-size:15px; font-weight:800; padding:14px 6px; line-height:1.3; white-space:normal; }
 .tabs .tab:nth-child(1) { color:#059669; border-color:#a7f3d0; background:#ecfdf5; }
 .tabs .tab:nth-child(2) { color:#2563eb; border-color:#bfdbfe; background:#eff6ff; }
-.tabs .tab:nth-child(3) { color:#dc2626; border-color:#fecaca; background:#fef2f2; }
+.tabs .tab:nth-child(3) { color:#7c3aed; border-color:#ddd6fe; background:#f5f3ff; }
 .tabs .tab:nth-child(4) { color:#475569; border-color:#cbd5e1; background:#f8fafc; }
-.tabs .tab:nth-child(5) { color:#7c3aed; border-color:#ddd6fe; background:#f5f3ff; }
+.tabs .tab:nth-child(5) { color:#dc2626; border-color:#fecaca; background:#fef2f2; }
 .tabs .tab:nth-child(6) { color:#b45309; border-color:#fde68a; background:#fffbeb; }
 .tabs .tab.active { color:#fff; }
 .tabs .tab:nth-child(1).active { background:#059669; border-color:#059669; }
 .tabs .tab:nth-child(2).active { background:#2563eb; border-color:#2563eb; }
-.tabs .tab:nth-child(3).active { background:#dc2626; border-color:#dc2626; }
+.tabs .tab:nth-child(3).active { background:#7c3aed; border-color:#7c3aed; }
 .tabs .tab:nth-child(4).active { background:#475569; border-color:#475569; }
-.tabs .tab:nth-child(5).active { background:#7c3aed; border-color:#7c3aed; }
+.tabs .tab:nth-child(5).active { background:#dc2626; border-color:#dc2626; }
 .tabs .tab:nth-child(6).active { background:#b45309; border-color:#b45309; }
 .comp-qty-sub { font-size:11px; color:#7c3aed; font-weight:700; margin-top:2px; text-align:right; }
 /* 상단 통계 카드 색상 강조 */
