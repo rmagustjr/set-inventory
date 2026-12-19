@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
   <title>세트 제품 수불 관리</title>
-  <link rel="stylesheet" href="style.css?v=20261219ac" />
+  <link rel="stylesheet" href="style.css?v=20261219ad" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -296,6 +296,11 @@
               </div>
             </div>
             <div id="returnCalendar" class="mini-cal"></div>
+            <label class="field" style="margin-top: 10px;">
+              <span>입고 사진 (촬영 또는 업로드)</span>
+              <input id="returnPhoto" type="file" accept="image/*" />
+            </label>
+            <div id="returnOutPhoto"></div>
           </div>
 
           <div class="return-usage-col">
@@ -312,11 +317,6 @@
             </div>
             <div id="returnUsageRows" class="usage-rows"></div>
             <div id="returnChecklist" style="margin-top:10px"></div>
-            <label class="field" style="margin-top: 10px;">
-              <span>입고 사진 (촬영 또는 업로드)</span>
-              <input id="returnPhoto" type="file" accept="image/*" />
-            </label>
-            <div id="returnOutPhoto"></div>
             <label class="field" style="margin-top: 10px;">
               <span>반납자 (작업자)</span>
               <input id="returnInWorker" type="text" placeholder="반납자 이름" />
@@ -594,6 +594,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261219ac"></script>
+  <script src="app.js?v=20261219ad"></script>
 </body>
 </html>
