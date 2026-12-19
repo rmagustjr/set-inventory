@@ -993,3 +993,6 @@ tr.has-partner-accent td:first-child {
 .brand>div{display:block}
 .topbar h1{display:flex!important;justify-content:space-between;align-items:center;color:#0f1e4d!important;font-size:20px!important}
 .auth-bar{margin-top:8px}
+.badge{font-weight:800}
+.badge-success,.badge-available{color:#047857!important;background:#d1fae5!important}
+.badge-editor{color:#047857!important;background:#d1fae5!important}
