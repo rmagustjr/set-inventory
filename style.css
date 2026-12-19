@@ -1002,3 +1002,5 @@ tr:has(.row-checkbox:checked){background:#93c5fd!important}
 tr:has(.row-checkbox:checked){background:#3b82f6!important;color:#fff}
 tr:has(.row-checkbox:checked) *{color:#fff!important}
 .badge-danger,.badge-ok{color:#000!important;font-weight:800}
+.remove-row{background:#f3e8ff!important}
+.remove-row td:first-child{color:#7c3aed}
