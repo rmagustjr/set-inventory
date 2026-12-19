@@ -992,7 +992,7 @@ window.downloadStatExcel = function () {
 
 let overdueReportRows = [];
 window.openOverdueReport = function () {
-  const items = state.rentals.filter((r) => !r.in_date).map((r) => {
+  const items = state.rentals.map((r) => {
     const days = Math.max(0, diffDays(r.out_date, r.in_date || todayStr()));
     return { partner: r.partner_name || "-", setName: state.sets.find((x) => x.id === r.set_id)?.name || "-", out: r.out_date || "-", inn: r.in_date || "미반납", days };
   }).filter((x) => x.days >= 7);
