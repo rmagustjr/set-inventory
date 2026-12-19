@@ -1688,6 +1688,21 @@ $("returnForm").addEventListener("submit", async (e) => {
 
 
 
+
+window.shareOutText = async function () {
+  const text = window._lastOutText || "";
+  const url = window._lastOutPhoto || "";
+  try {
+    if (url && navigator.canShare) {
+      const blob = await (await fetch(url)).blob();
+      const file = new File([blob], "set-photo.jpg", { type: blob.type || "image/jpeg" });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+    }
+    if (navigator.share) { await navigator.share({ text }); return; }
+    await navigator.clipboard.writeText(text);
+    alert("복사됐어요. 카톡에 붙여넣으세요.");
+  } catch (e) { if (e.name !== "AbortError") alert("공유 실패: " + e.message); }
+};
 window.shareUsageText = async function () {
   const text = window._lastUsageText || "";
   try {
@@ -2056,10 +2071,20 @@ $("rentalForm").addEventListener("submit", async (e) => {
     return;
   }
 
+  const shareSetIds = state.bulkSetIds.length > 1 ? [...state.bulkSetIds] : [$("rentalSetId").value];
   state.selectedSetIds.clear();
   state.bulkSetIds = [];
   closeModal("rentalModal");
   await loadData();
+  if (!id) {
+    const names = shareSetIds.map((sid) => state.sets.find((x) => x.id === sid)?.name || "-").join(", ");
+    window._lastOutText = `[세트 출고]\n업체명: ${partner_name}\n세트명: ${names}\n출고일자: ${out_date}`;
+    window._lastOutPhoto = photoUrlFromMemo(memo, "OUT_PHOTO");
+    $("removeCompTitle").textContent = "세트 출고";
+    $("removeCompBody").innerHTML = `<pre style="white-space:pre-wrap;font-size:15px;line-height:1.6">${escapeHtml(window._lastOutText)}</pre>
+      <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px" onclick="shareOutText()">카카오톡으로 공유</button>`;
+    openModal("removeCompModal");
+  }
 });
 
 $("btnDeleteRental").addEventListener("click", async () => {
