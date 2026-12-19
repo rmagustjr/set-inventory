@@ -1027,3 +1027,4 @@ table.data-table th:nth-child(2),table.data-table td:nth-child(2){display:none!i
 @media(max-width:640px){table.data-table{table-layout:fixed}table.data-table td{overflow:hidden;text-overflow:ellipsis}}
 @media(max-width:640px){table.data-table th:first-child,table.data-table td:first-child{width:32px!important;text-align:left!important;padding-left:2px!important}}
 @media(max-width:640px){table.data-table td,table.data-table th{font-size:11px!important;padding:5px 2px!important}table.data-table th:first-child,table.data-table td:first-child{width:28%!important}.badge{padding:2px 6px;font-size:11px}.btn-sm{padding:5px 6px;font-size:11px}}
+@media(max-width:640px){table.data-table{table-layout:auto}table.data-table td,table.data-table th{white-space:normal!important;word-break:break-word;overflow:visible;text-overflow:clip;font-size:12px!important}table.data-table th:first-child,table.data-table td:first-child{width:auto!important}}
