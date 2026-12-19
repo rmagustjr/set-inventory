@@ -1129,7 +1129,7 @@ document.querySelectorAll(".tab").forEach((t) => {
   } else if (state.tab === "history") {
     rows = filterBySearch(pastRentals, ["setName", "partner_name", "usageText", "memo", "out_worker", "in_worker"]);
     thead.innerHTML = `<tr>
-      <th>번호</th><th>세트명</th><th>거래처 / 병원</th><th>출고일</th><th>입고일</th><th>대여기간</th><th>사용량</th><th>출고자</th><th>반납자</th><th>비고</th>
+      <th>세트명</th><th>거래처</th><th>출고일</th><th>입고일</th><th>사용량</th>
       ${state.isEditor ? "<th>작업</th>" : ""}
     </tr>`;
     tbody.innerHTML = rows
@@ -1137,16 +1137,11 @@ document.querySelectorAll(".tab").forEach((t) => {
         const pc = getPartnerColor(r.partner_name);
         const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
         return `<tr class="has-partner-accent" ${accentStyle}>
-        <td>${idx + 1}</td>
         <td><strong>${escapeHtml(r.setName)}</strong></td>
-        <td>${renderPartnerBadge(r.partner_name)}</td>
+        <td>${escapeHtml(r.partner_name || "-")}</td>
         <td>${escapeHtml(formatOutDate(r))}</td>
         <td>${escapeHtml(r.in_date)}</td>
-        <td>${r.days}일</td>
-        <td class="usage-cell">${escapeHtml(r.usageText)}</td>
-        <td>${escapeHtml(r.out_worker || "-")}</td>
-        <td>${escapeHtml(r.in_worker || "-")}</td>
-        <td>${escapeHtml(cleanMemo(r.memo))}${photoBtn(r)}</td>
+        <td class="usage-cell">${escapeHtml(r.usageText)}${photoBtn(r)}</td>
         ${
           state.isEditor
             ? `<td><button class="btn btn-sm btn-ghost" onclick="openEditRental('${r.id}')">수정</button></td>`
@@ -1171,7 +1166,7 @@ document.querySelectorAll(".tab").forEach((t) => {
     } else if (sub === "rented") {
       rows = filterBySearch(remViews.activeOut, ["itemName", "partner_name", "worker_name", "note"]);
       thead.innerHTML = `<tr>
-        <th>번호</th><th>품목명</th><th>거래처 / 병원</th><th>출고일</th><th>경과일</th><th>대여 수량</th><th>작업자</th><th>비고</th>
+        <th>품목명</th><th>거래처</th><th>출고일</th><th>경과일</th><th>수량</th>
         ${state.isEditor ? "<th>작업</th>" : ""}
       </tr>`;
       tbody.innerHTML = rows
@@ -1180,14 +1175,11 @@ document.querySelectorAll(".tab").forEach((t) => {
           const pc = getPartnerColor(l.partner_name);
           const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
           return `<tr class="has-partner-accent ${isOver ? "row-overdue" : ""}" ${accentStyle}>
-          <td>${idx + 1}</td>
-          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button><div class="comp-qty-sub">${compQtyText(l.itemName)}</div></td>
-          <td>${renderPartnerBadge(l.partner_name)}</td>
+          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
+          <td>${escapeHtml(l.partner_name || "-")}</td>
           <td>${escapeHtml(l.tx_date)}</td>
           <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${l.days}일째</span></td>
           <td>${l.qty}개</td>
-          <td>${escapeHtml(l.worker_name || "-")}</td>
-          <td>${escapeHtml(l.note || "-")}</td>
           ${
             state.isEditor
               ? `<td>
@@ -1202,7 +1194,7 @@ document.querySelectorAll(".tab").forEach((t) => {
     } else if (sub === "history") {
       rows = filterBySearch(remViews.history, ["itemName", "partner_name", "worker_name", "in_worker", "note"]);
       thead.innerHTML = `<tr>
-        <th>번호</th><th>출고일</th><th>반납일</th><th>구분</th><th>품목명</th><th>수량</th><th>거래처 / 병원</th><th>작업자</th><th>반납자</th><th>비고</th>
+        <th>품목명</th><th>거래처</th><th>출고일</th><th>반납일</th><th>수량</th>
         ${state.isEditor ? "<th>작업</th>" : ""}
       </tr>`;
       tbody.innerHTML = rows
@@ -1214,16 +1206,11 @@ document.querySelectorAll(".tab").forEach((t) => {
               ? `<span class="badge badge-editor">입고 (+)</span>`
               : `<span class="badge badge-ok">반납 완료</span>`;
           return `<tr class="has-partner-accent" ${accentStyle}>
-          <td>${idx + 1}</td>
+          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
+          <td>${escapeHtml(l.partner_name || "-")}</td>
           <td>${escapeHtml(l.tx_date)}</td>
           <td>${escapeHtml(l.in_date || "-")}</td>
-          <td>${kindBadge}</td>
-          <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button><div class="comp-qty-sub">${compQtyText(l.itemName)}</div></td>
           <td>${l.qty}개</td>
-          <td>${renderPartnerBadge(l.partner_name)}</td>
-          <td>${escapeHtml(l.worker_name || "-")}</td>
-          <td>${escapeHtml(l.in_worker || "-")}</td>
-          <td>${escapeHtml(l.note || "-")}</td>
           ${
             state.isEditor
               ? `<td><button class="btn btn-sm btn-danger-outline" onclick="cancelRemoveTx('${l.id}')">취소</button></td>`
@@ -1235,16 +1222,14 @@ document.querySelectorAll(".tab").forEach((t) => {
     } else {
       rows = filterBySearch(remViews.available, ["name", "note"]);
       thead.innerHTML = `<tr>
-        <th>번호</th><th>품목명</th><th>대여가능 수량</th><th>비고</th>
+        <th>품목명</th><th>수량</th>
         ${state.isEditor ? "<th>작업</th>" : ""}
       </tr>`;
       tbody.innerHTML = rows
         .map(
           (item, idx) => `<tr>
-          <td>${idx + 1}</td>
           <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${item.id}')">${escapeHtml(item.name)}</button><div class="comp-qty-sub">${compQtyText(item.name)}</div></td>
           <td><strong>${item.base_stock ?? 0}개</strong></td>
-          <td>${escapeHtml(item.note || "-")}</td>
           ${
             state.isEditor
               ? `<td>
