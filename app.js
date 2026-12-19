@@ -1768,7 +1768,7 @@ window.aiCheckOutPhoto = async function () {
   try {
     const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
     const list = items.map((it, i) => ({ idx: i, code: it.item_cd, name: it.item_nm, spec: it.item_size, base: Number(it.ba_quant) || 0 }));
-    const prompt = `출고 전 세트 사진입니다. 구성품 목록(JSON): ${JSON.stringify(list)} 각 품목마다 사진에서 보이는 개수(found)를 세어 JSON 배열로만 답하세요. 형식: [{"idx":0,"found":2}]`;
+    const prompt = `출고 전 세트 사진입니다. 구성품 목록(JSON): ${JSON.stringify(list)} 각 품목마다 사진에서 보이는 개수(found)를 세어 주의: 와셔(Washer)는 스크류 머리 아래에 끼워진 넓은 링 모양 부품으로, 스크류 랙 아래쪽 행(긴 길이 행)에 스크류와 함께 꽂혀 있습니다. 와셔 품목은 링이 보이는 개수를 따로 세세요. JSON 배열로만 답하세요. 형식: [{"idx":0,"found":2}]`;
     let json = null, lastErr = "";
     for (const k of ordered) {
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(k.key)}`, {
@@ -1803,7 +1803,7 @@ window.aiFillRemaining = async function () {
   const btn = $("btnAiFill"); btn.disabled = true; btn.textContent = "AI 인식 중...";
   try {
     const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
-    const prompt = `사진 속 세트 구성품의 남은 수량을 세어주세요. 구성품 목록(JSON): ${JSON.stringify(items.map((it,i)=>({idx:i,code:it.code,name:it.name,spec:it.spec,base:it.base})))} 각 품목마다 사진에서 보이는 개수(remaining)를 추정해 JSON 배열로만 답하세요. 형식: [{"idx":0,"remaining":2}]`;
+    const prompt = `사진 속 세트 구성품의 남은 수량을 세어주세요. 구성품 목록(JSON): ${JSON.stringify(items.map((it,i)=>({idx:i,code:it.code,name:it.name,spec:it.spec,base:it.base})))} 각 품목마다 사진에서 보이는 개수(remaining)를 추정해 주의: 와셔(Washer)는 스크류 머리 아래에 끼워진 넓은 링 모양 부품으로, 스크류 랙 아래쪽 행(긴 길이 행)에 스크류와 함께 꽂혀 있습니다. 와셔 품목은 링이 보이는 개수를 따로 세세요. JSON 배열로만 답하세요. 형식: [{"idx":0,"remaining":2}]`;
     let json = null; let lastErr = "";
     for (const entry of orderedKeys) {
       let resp;
