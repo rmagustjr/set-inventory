@@ -2304,6 +2304,7 @@ window.openRemoveTxModal = function (itemId = null, txType = "OUT") {
   $("removeTxDate").value = todayStr();
   $("removeTxWorker").value = defaultWorkerName();
   $("removeTxNote").value = "";
+  $("removeTxPhoto").value = "";
   $("removeTxError").classList.add("hidden");
   openModal("removeTxModal");
   setTimeout(() => $("removeTxPartner").focus(), 50);
@@ -2321,7 +2322,16 @@ $("removeTxForm").addEventListener("submit", async (e) => {
   const partner_name = $("removeTxPartner").value.trim();
   const tx_date = $("removeTxDate").value;
   const worker_name = $("removeTxWorker").value.trim();
-  const note = $("removeTxNote").value.trim();
+  let note = $("removeTxNote").value.trim();
+  let removePhotoUrls = [];
+  try {
+    removePhotoUrls = await uploadRentalPhotos($("removeTxPhoto").files, tx_type === "OUT" ? "out" : "in");
+    if (removePhotoUrls.length) note = `${note} ${removePhotoUrls.map((u) => `[${tx_type}_PHOTO:${u}]`).join(" ")}`.trim();
+  } catch (err) {
+    $("removeTxError").textContent = err.message;
+    $("removeTxError").classList.remove("hidden");
+    return;
+  }
 
   const item = state.removeSets.find((r) => r.id === remove_set_id);
   if (!item) {
@@ -2382,6 +2392,12 @@ $("removeTxForm").addEventListener("submit", async (e) => {
   if (hasHandle) await autoHandleOut(item, qty, partner_name, tx_date, worker_name);
   closeModal("removeTxModal");
   await loadData();
+  window._lastOutText = `[리무브세트 ${tx_type === "OUT" ? "출고" : "입고"}]\n업체명: ${partner_name || "-"}\n세트명: ${item.name}\n${tx_type === "OUT" ? "출고" : "입고"}일자: ${tx_date}`;
+  window._lastOutPhotos = removePhotoUrls;
+  $("removeCompTitle").textContent = `리무브세트 ${tx_type === "OUT" ? "출고" : "입고"}`;
+  $("removeCompBody").innerHTML = `<pre style="white-space:pre-wrap;font-size:15px;line-height:1.6">${escapeHtml(window._lastOutText)}</pre>
+    <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px" onclick="shareOutText()">카카오톡으로 공유</button>`;
+  openModal("removeCompModal");
 });
 
 window.cancelRemoveTx = async function (logId) {
