@@ -2216,19 +2216,19 @@ function suggestGanapCd(setName) {
 $("btnSetGanapLink").addEventListener("click", async () => {
   await ensureGanapLoaded();
   $("removeCompTitle").textContent = "대여세트 가납SET 연결";
-  const options = (selected) => `<option value="">연결 안 함</option>` + state.ganapSets.map((g) =>
-    `<option value="${escapeHtml(g.set_cd)}" ${g.set_cd === selected ? "selected" : ""}>${escapeHtml(g.set_cd)} · ${escapeHtml(g.set_nm || "")}</option>`).join("");
+  const datalist = `<datalist id="ganapList">${state.ganapSets.map((g) => `<option value="${escapeHtml(g.set_cd)}">${escapeHtml(g.set_nm || "")}</option>`).join("")}</datalist>`;
+  const labelOf = (cd) => cd || "";
   $("removeCompBody").innerHTML = `
-    <div class="muted-text" style="margin-bottom:8px">세트마다 해당하는 가납SET을 선택하세요. 이름이 비슷한 건 자동 추천돼 있어요.</div>
+    <div class="muted-text" style="margin-bottom:8px">세트마다 가납SET 코드를 검색해서 선택하세요. 전체 ${state.ganapSets.length}개가 등록돼 있어요.</div>${datalist}
     <div class="comp-list">${state.sets.filter((x) => x.is_active).map((set) => `
       <div class="comp-row"><span class="comp-main"><strong>${escapeHtml(set.name)}</strong></span>
-      <select id="link-${set.id}" style="flex:1;min-width:0">${options(setGanapCd(set) || suggestGanapCd(set.name))}</select></div>`).join("")}</div>
+      <input id="link-${set.id}" list="ganapList" placeholder="코드 검색 (예: CCS)" value="${escapeHtml(labelOf(setGanapCd(set) || suggestGanapCd(set.name)))}" style="flex:1;min-width:0" /></div>`).join("")}</div>
     <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px" onclick="saveSetGanapLinks()">연결 저장</button>`;
   openModal("removeCompModal");
 });
 window.saveSetGanapLinks = async function () {
   for (const set of state.sets.filter((x) => x.is_active)) {
-    const cd = document.getElementById(`link-${set.id}`)?.value || "";
+    const cd = (document.getElementById(`link-${set.id}`)?.value || "").split("·")[0].trim();
     if (cd === setGanapCd(set)) continue;
     let { error } = await sb.from("sets").update({ ganap_set_cd: cd || null }).eq("id", set.id);
     if (error) {
