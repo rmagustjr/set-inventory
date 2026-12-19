@@ -979,7 +979,7 @@ window.openStatPopup = function (type) {
   statPopupRows = rows;
   $("removeCompTitle").textContent = `${statPopupTitle} (${rows.length}건)`;
   $("removeCompBody").innerHTML = `
-    <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button type="button" class="btn btn-sm btn-primary" onclick="downloadStatExcel()">엑셀로 변환</button></div>
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">${type === "history" ? '<button type="button" class="btn btn-sm btn-outline" onclick="openOverdueReport()">장기 미반납 업체별</button>' : ""}<button type="button" class="btn btn-sm btn-primary" onclick="downloadStatExcel()">엑셀로 변환</button></div>
     <table class="stat-table"><thead><tr><th>세트명</th><th>업체명</th><th>출고일</th><th>경과일</th></tr></thead>
     <tbody>${rows.map((r) => `<tr><td><strong>${escapeHtml(r.세트명)}</strong></td><td class="c-partner">${escapeHtml(r.업체명)}</td><td class="c-date">${escapeHtml(r.출고일 || "-")}</td><td><span class="badge badge-danger">${escapeHtml(r.비고 || "-")}</span></td></tr>`).join("") || '<tr><td colspan="4">없음</td></tr>'}</tbody></table>`;
   openModal("removeCompModal");
