@@ -1726,10 +1726,15 @@ $("btnAiKeys").addEventListener("click", () => {
       <input type="text" id="aiName-${i}" placeholder="이름" value="${escapeHtml(keys[i]?.name || "")}" style="flex:0 0 90px" />
       <input type="password" id="aiKey-${i}" placeholder="Gemini API 키" value="${escapeHtml(keys[i]?.key || "")}" style="flex:1;min-width:0" />
       <label style="font-size:12px"><input type="radio" name="aiActive" value="${i}" ${keys[i]?.active ? "checked" : ""} /> 사용</label>
+      <button type="button" class="btn btn-sm btn-outline" onclick="clearAiKey(${i})">삭제</button>
     </div>`).join("")}
     <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px" onclick="saveAiKeys()">저장</button>`;
   openModal("removeCompModal");
 });
+window.clearAiKey = function (i) {
+  document.getElementById(`aiName-${i}`).value = "";
+  document.getElementById(`aiKey-${i}`).value = "";
+};
 window.saveAiKeys = function () {
   const active = document.querySelector('input[name="aiActive"]:checked')?.value;
   const keys = [0,1,2,3].map((i) => ({
