@@ -1698,11 +1698,18 @@ window.shareUsageText = async function () {
 };
 function showUsageShare(partner, items) {
   const lines = items.length
-    ? items.map((it) => `${partner || "-"} | ${it.code || "-"} | ${it.name || "-"} | ${it.spec || "-"} | ${it.qty}개`)
+    ? items.map((it) => `${it.code || "-"} | ${it.name || "-"} | ${it.spec || "-"} | ${it.qty}개`)
     : ["사용량 없음"];
-  window._lastUsageText = `[세트 반납 사용량]\n업체명 | 품번 | 품명 | 규격 | 수량\n${lines.join("\n")}`;
+  window._lastUsageText = `[세트 반납 사용량]\n업체명: ${partner || "-"}\n품번 | 품명 | 규격 | 수량\n${lines.join("\n")}`;
+  const rows = items.map((it) => `<tr>
+    <td style="color:#2563eb;font-weight:700">${escapeHtml(it.code || "-")}</td>
+    <td style="color:#059669">${escapeHtml(it.name || "-")}</td>
+    <td style="color:#d97706;font-weight:700">${escapeHtml(it.spec || "-")}</td>
+    <td style="color:#dc2626;font-weight:800">${it.qty}개</td></tr>`).join("");
   $("removeCompTitle").textContent = "반납 사용량";
-  $("removeCompBody").innerHTML = `<pre style="white-space:pre-wrap;font-size:14px;line-height:1.6">${escapeHtml(window._lastUsageText)}</pre>
+  $("removeCompBody").innerHTML = `
+    <div style="font-size:16px;font-weight:800;margin-bottom:8px">업체명: ${escapeHtml(partner || "-")}</div>
+    ${items.length ? `<table class="stat-table"><thead><tr><th>품번</th><th>품명</th><th>규격</th><th>수량</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty-state">사용량 없음</div>'}
     <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px" onclick="shareUsageText()">카카오톡으로 공유</button>`;
   openModal("removeCompModal");
 }
