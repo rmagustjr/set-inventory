@@ -1100,7 +1100,7 @@ document.querySelectorAll(".tab").forEach((t) => {
     const source = state.tab === "overdue" ? overdueList : rentedList;
     rows = filterBySearch(source, ["setName", "partner_name", "memo", "out_worker"]);
     thead.innerHTML = `<tr>
-      <th>번호</th><th>세트명</th><th>거래처 / 병원</th><th>출고일</th><th>출고자</th><th>경과일</th><th>비고</th>
+      <th>세트명</th><th>거래처</th><th>출고일</th><th>경과일</th>
       ${state.isEditor ? "<th>작업</th>" : ""}
     </tr>`;
     tbody.innerHTML = rows
@@ -1109,13 +1109,10 @@ document.querySelectorAll(".tab").forEach((t) => {
         const pc = getPartnerColor(r.partner_name);
         const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
         return `<tr class="has-partner-accent ${isOver ? "row-overdue" : ""}" ${accentStyle}>
-          <td>${idx + 1}</td>
           <td><strong>${escapeHtml(r.setName)}</strong></td>
-          <td>${renderPartnerBadge(r.partner_name)}</td>
+          <td>${escapeHtml(r.partner_name || "-")}</td>
           <td>${escapeHtml(formatOutDate(r))}</td>
-          <td>${escapeHtml(r.out_worker || "-")}</td>
-          <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${r.days}일째</span></td>
-          <td>${escapeHtml(cleanMemo(r.memo))}${photoBtn(r)}</td>
+          <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${r.days}일째</span>${photoBtn(r)}</td>
           ${
             state.isEditor
               ? `<td>
