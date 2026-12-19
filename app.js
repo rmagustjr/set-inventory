@@ -1722,7 +1722,7 @@ function activeAiKey() {
 // 반납 사진 AI 인식으로 남은 수량 채우기
 window.aiFillRemaining = async function () {
   const allKeys = loadAiKeys();
-  const orderedKeys = [...allKeys.filter((k) => k.active), ...allKeys.filter((k) => !k.active)].map((k) => k.key);
+  const orderedKeys = [...allKeys.filter((k) => k.active), ...allKeys.filter((k) => !k.active)];
   if (!orderedKeys.length) { alert("먼저 'AI 키 관리'에서 Gemini API 키를 등록하세요."); return; }
   const file = $("returnPhoto").files[0];
   if (!file) { alert("입고 사진을 먼저 선택하세요."); return; }
@@ -1733,15 +1733,24 @@ window.aiFillRemaining = async function () {
     const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
     const prompt = `사진 속 세트 구성품의 남은 수량을 세어주세요. 구성품 목록(JSON): ${JSON.stringify(items.map((it,i)=>({idx:i,code:it.code,name:it.name,spec:it.spec,base:it.base})))} 각 품목마다 사진에서 보이는 개수(remaining)를 추정해 JSON 배열로만 답하세요. 형식: [{"idx":0,"remaining":2}]`;
     let json = null; let lastErr = "";
-    for (const key of orderedKeys) {
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || "image/jpeg", data: String(dataUrl).split(",")[1] } }] }] }),
-      });
-      json = await resp.json();
-      if (resp.ok) break;
-      lastErr = json.error?.message || "AI 호출 실패";
-      if (resp.status !== 429 && !/quota|rate/i.test(lastErr)) throw new Error(lastErr);
+    for (const entry of orderedKeys) {
+      let resp;
+      try {
+        resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(entry.key)}`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || "image/jpeg", data: String(dataUrl).split(",")[1] } }] }] }),
+        });
+      } catch (e) { lastErr = e.message; continue; }
+      json = await resp.json().catch(() => null);
+      if (resp.ok && json) {
+        // 성공한 키를 사용 중으로 바꿔 다음 호출 때 한도 끝난 키를 다시 거치지 않게 한다
+        const saved = loadAiKeys().map((k) => ({ ...k, active: k.key === entry.key }));
+        localStorage.setItem("aiKeys", JSON.stringify(saved));
+        break;
+      }
+      lastErr = json?.error?.message || "AI 호출 실패";
+      // 한도 초과(429)뿐 아니라 키 오류(400/401/403)도 다음 키로 넘어간다
+      if (![400, 401, 403, 429].includes(resp.status) && !/quota|rate|api key/i.test(lastErr)) throw new Error(lastErr);
       json = null;
     }
     if (!json) throw new Error("등록된 모든 키의 무료 한도가 끝났어요. 내일 다시 시도하세요. (" + lastErr + ")");
@@ -1771,10 +1780,14 @@ async function uploadRentalPhoto(file, prefix) {
     canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
     blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.8));
   }
-  const path = `${prefix}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-  const { error } = await sb.storage.from("rental-photos").upload(path, blob, { contentType: "image/jpeg" });
-  if (error) throw new Error("사진 저장 실패: " + error.message + " (Supabase에 rental-photos 버킷이 있는지 확인하세요)");
-  return sb.storage.from("rental-photos").getPublicUrl(path).data.publicUrl;
+  const form = new FormData();
+  form.append("file", blob);
+  form.append("upload_preset", "set_photos");
+  form.append("folder", `set-inventory/${prefix}`);
+  const resp = await fetch("https://api.cloudinary.com/v1_1/kl3zrzmx/image/upload", { method: "POST", body: form });
+  const json = await resp.json().catch(() => ({}));
+  if (!resp.ok || !json.secure_url) throw new Error("사진 저장 실패: " + (json.error?.message || resp.status));
+  return json.secure_url;
 }
 function photoUrlFromMemo(memo, tag) {
   const m = String(memo || "").match(new RegExp(`\\[${tag}:([^\\]]+)\\]`));
