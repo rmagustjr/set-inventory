@@ -1689,19 +1689,23 @@ $("returnForm").addEventListener("submit", async (e) => {
 
 
 
-window.shareOutText = async function () {
-  const text = window._lastOutText || "";
-  const url = window._lastOutPhoto || "";
-  try {
-    if (url && navigator.canShare) {
-      const blob = await (await fetch(url)).blob();
-      const file = new File([blob], "set-photo.jpg", { type: blob.type || "image/jpeg" });
-      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+
+async function sharePhotosText(urls, text) {
+  try { await navigator.clipboard.writeText(text); } catch (e) {}
+  if (urls.length && navigator.canShare) {
+    const files = [];
+    for (let i = 0; i < urls.length; i++) {
+      const blob = await (await fetch(urls[i])).blob();
+      files.push(new File([blob], `set-photo-${i + 1}.jpg`, { type: blob.type || "image/jpeg" }));
     }
-    if (navigator.share) { await navigator.share({ text }); return; }
-    await navigator.clipboard.writeText(text);
-    alert("복사됐어요. 카톡에 붙여넣으세요.");
-  } catch (e) { if (e.name !== "AbortError") alert("공유 실패: " + e.message); }
+    if (navigator.canShare({ files })) { await navigator.share({ files, title: text, text }); return; }
+  }
+  if (navigator.share) { await navigator.share({ text }); return; }
+  alert("복사됐어요. 카톡에 붙여넣으세요.");
+}
+window.shareOutText = async function () {
+  try { await sharePhotosText(window._lastOutPhotos || [], window._lastOutText || ""); }
+  catch (e) { if (e.name !== "AbortError") alert("공유 실패: " + e.message); }
 };
 window.shareUsageText = async function () {
   const text = window._lastUsageText || "";
@@ -1880,18 +1884,14 @@ async function uploadRentalPhoto(file, prefix) {
 
 window.shareRentalPhoto = async function (rentalId) {
   const r = state.rentals.find((x) => x.id === rentalId);
-  const url = photoUrlFromMemo(r?.memo, "OUT_PHOTO") || photoUrlFromMemo(r?.memo, "IN_PHOTO");
+  const urls = [...photoUrlsFromMemo(r?.memo, "OUT_PHOTO"), ...photoUrlsFromMemo(r?.memo, "IN_PHOTO")];
   const set = state.sets.find((x) => x.id === r?.set_id);
-  const text = `[세트 출고]\n업체명: ${r?.partner_name || "-"}\n세트명: ${set?.name || "-"}\n출고일자: ${r?.out_date || "-"}`;
-  try {
-    if (url && navigator.canShare) {
-      const blob = await (await fetch(url)).blob();
-      const file = new File([blob], "set-photo.jpg", { type: blob.type || "image/jpeg" });
-      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
-    }
-    if (navigator.share) { await navigator.share({ text, url }); return; }
-    alert("이 기기에서는 공유를 지원하지 않아요.");
-  } catch (e) { if (e.name !== "AbortError") alert("공유 실패: " + e.message); }
+  const text = `[세트 출고]
+업체명: ${r?.partner_name || "-"}
+세트명: ${set?.name || "-"}
+출고일자: ${r?.out_date || "-"}`;
+  try { await sharePhotosText(urls, text); }
+  catch (e) { if (e.name !== "AbortError") alert("공유 실패: " + e.message); }
 };
 window.showRentalPhotos = function (rentalId) {
   const r = state.rentals.find((x) => x.id === rentalId);
@@ -2096,7 +2096,7 @@ $("rentalForm").addEventListener("submit", async (e) => {
   if (!id) {
     const names = shareSetIds.map((sid) => state.sets.find((x) => x.id === sid)?.name || "-").join(", ");
     window._lastOutText = `[세트 출고]\n업체명: ${partner_name}\n세트명: ${names}\n출고일자: ${out_date}`;
-    window._lastOutPhoto = photoUrlFromMemo(memo, "OUT_PHOTO");
+    window._lastOutPhotos = photoUrlsFromMemo(memo, "OUT_PHOTO");
     $("removeCompTitle").textContent = "세트 출고";
     $("removeCompBody").innerHTML = `<pre style="white-space:pre-wrap;font-size:15px;line-height:1.6">${escapeHtml(window._lastOutText)}</pre>
       <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px" onclick="shareOutText()">카카오톡으로 공유</button>`;
