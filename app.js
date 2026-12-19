@@ -1682,7 +1682,7 @@ $("returnForm").addEventListener("submit", async (e) => {
 
   closeModal("returnModal");
   await loadData();
-  showUsageShare(origRental?.partner_name, usage_items);
+  showUsageShare(origRental?.partner_name, usage_items, state.sets.find((x) => x.id === origRental?.set_id)?.name);
 });
 
 
@@ -1715,11 +1715,11 @@ window.shareUsageText = async function () {
     alert("사용량이 복사됐어요. 카톡에 붙여넣으세요.");
   } catch (e) { if (e.name !== "AbortError") alert("공유 실패: " + e.message); }
 };
-function showUsageShare(partner, items) {
+function showUsageShare(partner, items, setName) {
   const lines = items.length
     ? items.map((it) => `${it.code || "-"} | ${it.name || "-"} | ${it.spec || "-"} | ${it.qty}개`)
     : ["사용량 없음"];
-  window._lastUsageText = `[세트 반납 사용량]\n업체명: ${partner || "-"}\n품번 | 품명 | 규격 | 수량\n${lines.join("\n")}`;
+  window._lastUsageText = `[세트 반납 사용량]\n업체명: ${partner || "-"}\n세트명: ${setName || "-"}\n품번 | 품명 | 규격 | 수량\n${lines.join("\n")}`;
   const rows = items.map((it) => `<tr>
     <td style="color:#2563eb;font-weight:700">${escapeHtml(it.code || "-")}</td>
     <td style="color:#059669">${escapeHtml(it.name || "-")}</td>
@@ -1727,7 +1727,7 @@ function showUsageShare(partner, items) {
     <td style="color:#dc2626;font-weight:800">${it.qty}개</td></tr>`).join("");
   $("removeCompTitle").textContent = "반납 사용량";
   $("removeCompBody").innerHTML = `
-    <div style="font-size:16px;font-weight:800;margin-bottom:8px">업체명: ${escapeHtml(partner || "-")}</div>
+    <div style="font-size:16px;font-weight:800;margin-bottom:8px">업체명: ${escapeHtml(partner || "-")}<br>세트명: ${escapeHtml(setName || "-")}</div>
     ${items.length ? `<table class="stat-table"><thead><tr><th>품번</th><th>품명</th><th>규격</th><th>수량</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty-state">사용량 없음</div>'}
     <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px" onclick="shareUsageText()">카카오톡으로 공유</button>`;
   openModal("removeCompModal");
