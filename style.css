@@ -998,3 +998,4 @@ tr.has-partner-accent td:first-child {
 .badge-editor{color:#047857!important;background:#d1fae5!important}
 tr:has(.row-checkbox:checked){background:#bfdbfe!important;box-shadow:inset 4px 0 0 #2563eb}
 .topbar{background:linear-gradient(180deg,#dbeafe,#eff6ff)}
+tr:has(.row-checkbox:checked){background:#93c5fd!important}
