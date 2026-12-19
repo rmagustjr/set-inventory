@@ -1005,3 +1005,11 @@ tr:has(.row-checkbox:checked) *{color:#fff!important}
 .remove-row{background:#f3e8ff!important}
 .remove-row td:first-child{color:#7c3aed}
 @media(max-width:640px){.data-table tbody tr{padding:8px 10px;margin-bottom:8px}.data-table td{padding:3px 0!important;font-size:14px}}
+@media(max-width:640px){
+.data-table{display:table;width:100%}
+.data-table thead{display:table-header-group}
+.data-table tbody{display:table-row-group}
+.data-table tr{display:table-row;padding:0;margin:0}
+.data-table td,.data-table th{display:table-cell;padding:6px 4px!important;font-size:12px;text-align:left}
+.data-table td::before{display:none!important}
+}
