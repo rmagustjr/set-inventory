@@ -977,3 +977,7 @@ tr.has-partner-accent td:first-child {
 .brand-icon{display:none}
 .subtitle{display:none}
 .role-badge,.badge{color:#fff}
+.topbar{background:linear-gradient(90deg,#0f1e4d,#1d3a8a 60%,#2563eb);padding:14px 0;box-shadow:0 4px 16px rgba(15,30,77,.35)}
+.topbar h1{color:#fff!important;font-size:24px!important;font-weight:900;letter-spacing:-.5px;text-shadow:0 2px 6px rgba(0,0,0,.4);white-space:nowrap}
+.topbar h1 img{height:34px!important;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.topbar .btn{color:#fff;border-color:rgba(255,255,255,.6);background:rgba(255,255,255,.12)}
