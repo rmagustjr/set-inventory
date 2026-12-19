@@ -1780,7 +1780,7 @@ window.aiFillRemaining = async function () {
       if (![400, 401, 403, 429].includes(resp.status) && !/quota|rate|api key/i.test(lastErr)) throw new Error(lastErr);
       json = null;
     }
-    if (!json) throw new Error("등록된 모든 키의 무료 한도가 끝났어요. 내일 다시 시도하세요. (" + lastErr + ")");
+    if (!json) throw new Error(/not valid|API key/i.test(lastErr) ? "등록된 API 키가 올바르지 않아요. AI 키 관리에서 키를 다시 복사해 넣으세요." : "등록된 모든 키의 무료 한도가 끝났어요. 내일 다시 시도하세요. (" + lastErr + ")");
     const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
     const arr = JSON.parse(text.match(/\[[\s\S]*\]/)[0]);
     arr.forEach((r) => {
