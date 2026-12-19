@@ -1075,7 +1075,7 @@ document.querySelectorAll(".tab").forEach((t) => {
         <td><span class="badge badge-editor">대여가능</span></td>
         <td>${renderPartnerBadge(s.lastPartner)}</td>
         <td>${escapeHtml(s.lastInDate)}</td>
-        <td>${escapeHtml(s.note || "-")}</td>
+        <td>${escapeHtml(cleanMemo(s.note) )}</td>
         ${
           state.isEditor
             ? `<td><button class="btn btn-sm btn-primary" onclick="openNewRentalForSet('${s.id}')">출고</button></td>`
@@ -1936,7 +1936,7 @@ function photoBtn(r) {
   return has ? ` <button class="btn btn-sm btn-primary" onclick="showRentalPhotos('${r.id}')">사진</button>` : "";
 }
 function cleanMemo(memo) {
-  return String(memo || "").replace(/\[(OUT|IN)_PHOTO:[^\]]+\]/g, "").trim() || "-";
+  return String(memo || "").replace(/\[(OUT|IN)_PHOTO:[^\]]+\]/g, "").replace(/\[GANAP:[^\]]+\]/g, "").trim() || "-";
 }
 function photoUrlsFromMemo(memo, tag) {
   return [...String(memo || "").matchAll(new RegExp(`\\[${tag}:([^\\]]+)\\]`, "g"))].map((m) => m[1]);

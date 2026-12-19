@@ -986,3 +986,5 @@ tr.has-partner-accent td:first-child {
 .topbar,.topbar *{color:#0f1e4d!important}
 .topbar h1{text-shadow:none}
 .topbar .btn{color:#0f1e4d!important;border-color:#c7d2fe;background:#eef2ff}
+.topbar h1{font-size:19px!important;white-space:normal}
+.topbar h1 img{height:28px!important;width:118px;object-fit:cover}
