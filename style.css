@@ -988,3 +988,8 @@ tr.has-partner-accent td:first-child {
 .topbar .btn{color:#0f1e4d!important;border-color:#c7d2fe;background:#eef2ff}
 .topbar h1{font-size:19px!important;white-space:normal}
 .topbar h1 img{height:28px!important;width:118px;object-fit:cover}
+.topbar-inner{display:block}
+.brand{display:block}
+.brand>div{display:block}
+.topbar h1{display:flex!important;justify-content:space-between;align-items:center;color:#0f1e4d!important;font-size:20px!important}
+.auth-bar{margin-top:8px}
