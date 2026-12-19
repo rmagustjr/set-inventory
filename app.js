@@ -1795,7 +1795,7 @@ window.shareRentalPhoto = async function (rentalId) {
   const r = state.rentals.find((x) => x.id === rentalId);
   const url = photoUrlFromMemo(r?.memo, "OUT_PHOTO") || photoUrlFromMemo(r?.memo, "IN_PHOTO");
   const set = state.sets.find((x) => x.id === r?.set_id);
-  const text = `[세트 출고] ${set?.name || ""} ${r?.partner_name || ""} ${r?.out_date || ""}`.trim();
+  const text = `[세트 출고]\n업체명: ${r?.partner_name || "-"}\n세트명: ${set?.name || "-"}\n출고일자: ${r?.out_date || "-"}`;
   try {
     if (url && navigator.canShare) {
       const blob = await (await fetch(url)).blob();
