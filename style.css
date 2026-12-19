@@ -981,3 +981,4 @@ tr.has-partner-accent td:first-child {
 .topbar h1{color:#fff!important;font-size:24px!important;font-weight:900;letter-spacing:-.5px;text-shadow:0 2px 6px rgba(0,0,0,.4);white-space:nowrap}
 .topbar h1 img{height:34px!important;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .topbar .btn{color:#fff;border-color:rgba(255,255,255,.6);background:rgba(255,255,255,.12)}
+.topbar,.topbar *{color:#fff!important}
