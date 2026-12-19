@@ -956,10 +956,10 @@ function render() {
   const { availableSets, rentedList, overdueList, pastRentals } = getComputedViews();
   const remViews = getRemoveViews();
 
-  $("countAvailable").textContent = `${availableSets.length}개`;
-  $("countRented").textContent = `${rentedList.length}개`;
+  $("countAvailable").textContent = `${availableSets.length + remViews.available.length}개`;
+  $("countRented").textContent = `${rentedList.length + remViews.activeOut.length}개`;
   $("countOverdue").textContent = `${overdueList.length}개`;
-  $("countHistory").textContent = `${pastRentals.length}건`;
+  $("countHistory").textContent = `${pastRentals.length + remViews.history.length}건`;
 
   
 // 상단 통계 카드 클릭 -> 한줄 목록 팝업 + 엑셀 변환
@@ -970,11 +970,14 @@ window.openStatPopup = function (type) {
   let rows = [];
   if (type === "available") {
     statPopupTitle = "대여가능 세트";
-    rows = v.availableSets.map((s) => ({ 세트명: s.name, 업체명: s.lastPartner || "-", 출고일: "", 출고자: "", 비고: s.lastInDate && s.lastInDate !== "-" ? `최근 반납 ${s.lastInDate}` : "" }));
+    rows = [...v.availableSets.map((s) => ({ 세트명: s.name, 업체명: s.lastPartner || "-", 출고일: "", 출고자: "", 비고: s.lastInDate && s.lastInDate !== "-" ? `최근 반납 ${s.lastInDate}` : "" })), ...getRemoveViews().available.map((x) => ({ 세트명: `${x.name} (리무브)`, 업체명: "-", 출고일: "", 출고자: "", 비고: `재고 ${x.base_stock}개` }))];
   } else {
     const list = type === "rented" ? v.rentedList : type === "overdue" ? v.overdueList : v.pastRentals;
     statPopupTitle = type === "rented" ? "대여중인 세트" : type === "overdue" ? "대여 7일 이상" : "이전 대여 이력";
     rows = list.map((r) => ({ 세트명: r.setName, 업체명: r.partner_name || "-", 출고일: r.out_date || "", 출고자: r.out_worker || "-", 비고: type === "history" ? `반납 ${r.in_date || ""}` : `${r.days}일째` }));
+    const rv = getRemoveViews();
+    if (type === "rented") rows.push(...rv.activeOut.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: l.worker_name || "-", 비고: `${l.days}일째` })));
+    if (type === "history") rows.push(...rv.history.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: l.worker_name || "-", 비고: `반납 ${l.in_date || l.tx_date || ""}` })));
   }
   statPopupRows = rows;
   $("removeCompTitle").textContent = `${statPopupTitle} (${rows.length}건)`;
