@@ -1062,7 +1062,7 @@ document.querySelectorAll(".tab").forEach((t) => {
           ? `<th><input id="chkAllSets" class="row-checkbox" type="checkbox" ${allChecked ? "checked" : ""} title="전체 선택" /></th>`
           : ""
       }
-      <th>세트명</th><th>상태</th><th>최근</th><th>비고</th>
+      <th>세트명</th><th>상태</th><th>최근</th>
       ${state.isEditor ? "<th>작업</th>" : ""}
     </tr>`;
     tbody.innerHTML = rows
@@ -1076,7 +1076,6 @@ document.querySelectorAll(".tab").forEach((t) => {
         <td><strong>${escapeHtml(s.name)}</strong></td>
         <td><span class="badge badge-editor">대여가능</span></td>
         <td><button class="btn btn-sm btn-outline" onclick="showLastInfo('${escapeHtml(s.name)}','${escapeHtml(s.lastPartner || "-")}','${escapeHtml(s.lastInDate || "-")}')">최근</button></td>
-        <td>${escapeHtml(cleanMemo(s.note) )}</td>
         ${
           state.isEditor
             ? `<td><button class="btn btn-sm btn-primary" onclick="openNewRentalForSet('${s.id}')">출고</button></td>`
