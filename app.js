@@ -1682,10 +1682,30 @@ $("returnForm").addEventListener("submit", async (e) => {
 
   closeModal("returnModal");
   await loadData();
+  showUsageShare(origRental?.partner_name, usage_items);
 });
 
 
 
+
+window.shareUsageText = async function () {
+  const text = window._lastUsageText || "";
+  try {
+    if (navigator.share) { await navigator.share({ text }); return; }
+    await navigator.clipboard.writeText(text);
+    alert("사용량이 복사됐어요. 카톡에 붙여넣으세요.");
+  } catch (e) { if (e.name !== "AbortError") alert("공유 실패: " + e.message); }
+};
+function showUsageShare(partner, items) {
+  const lines = items.length
+    ? items.map((it) => `${partner || "-"} | ${it.code || "-"} | ${it.name || "-"} | ${it.spec || "-"} | ${it.qty}개`)
+    : ["사용량 없음"];
+  window._lastUsageText = `[세트 반납 사용량]\n업체명 | 품번 | 품명 | 규격 | 수량\n${lines.join("\n")}`;
+  $("removeCompTitle").textContent = "반납 사용량";
+  $("removeCompBody").innerHTML = `<pre style="white-space:pre-wrap;font-size:14px;line-height:1.6">${escapeHtml(window._lastUsageText)}</pre>
+    <button type="button" class="btn btn-primary" style="width:100%;margin-top:12px" onclick="shareUsageText()">카카오톡으로 공유</button>`;
+  openModal("removeCompModal");
+}
 // AI(Gemini) 키 관리: 최대 4명, 이 기기에만 저장
 function loadAiKeys() {
   try { return JSON.parse(localStorage.getItem("aiKeys") || "[]"); } catch { return []; }
