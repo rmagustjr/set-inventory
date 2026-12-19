@@ -970,3 +970,4 @@ tr.has-partner-accent td:first-child {
 @media(max-width:640px){.actions{display:flex}.actions .ac-wrap{grid-column:auto}}
 .more-menu{left:0;right:auto}
 @media(max-width:640px){.actions{display:grid;grid-template-columns:1fr auto auto}.actions .ac-wrap{grid-column:auto}.actions .btn{width:auto;padding:0 14px}}
+.more-menu{left:auto;right:0}
