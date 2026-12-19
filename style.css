@@ -1025,3 +1025,4 @@ table.data-table th:nth-child(2),table.data-table td:nth-child(2){display:none!i
 @media(max-width:640px){table.data-table td,table.data-table th{font-size:14px!important}table.data-table th:nth-child(2),table.data-table td:nth-child(2){display:table-cell!important}}
 @media(max-width:640px){table.data-table td,table.data-table th{white-space:nowrap;font-size:13px!important;padding:6px 3px!important}.badge{white-space:nowrap}.btn-sm{white-space:nowrap;padding:6px 8px}}
 @media(max-width:640px){table.data-table{table-layout:fixed}table.data-table td{overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:640px){table.data-table th:first-child,table.data-table td:first-child{width:32px!important;text-align:left!important;padding-left:2px!important}}
