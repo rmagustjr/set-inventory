@@ -1013,3 +1013,4 @@ tr:has(.row-checkbox:checked) *{color:#fff!important}
 .data-table td,.data-table th{display:table-cell;padding:6px 4px!important;font-size:12px;text-align:left}
 .data-table td::before{display:none!important}
 }
+@media(max-width:640px){.data-table th:first-child,.data-table td:first-child{display:none}}
