@@ -895,8 +895,8 @@ tr.has-partner-accent td:first-child {
   html, body { overflow-x: hidden; max-width: 100vw; }
   .container, .topbar-inner { max-width: 100%; }
   .table-wrap, .admin-table-wrap, .ganap-list-wrap, .ganap-item-wrap { overflow: visible; border: none; background: transparent; border-radius: 0; }
-  table.data-table, table.data-table tbody, table.data-table tr, table.data-table td { display: block; width: 100%; }
-  table.data-table thead { display: none; }
+  
+  
   table.data-table tbody tr {
     background: var(--card); border: 1px solid var(--border); border-radius: 12px;
     padding: 10px 12px; margin-bottom: 10px;
