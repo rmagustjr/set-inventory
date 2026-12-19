@@ -1569,8 +1569,8 @@ window.openReturnModal = function (rentalId) {
   }
 
   $("returnMemo").value = String(r.memo || "").replace(/\[(OUT|IN)_PHOTO:[^\]]+\]\s?/g, "").trim();
-  const outPhoto = photoUrlFromMemo(r.memo, "OUT_PHOTO");
-  $("returnOutPhoto").innerHTML = outPhoto ? `<div class="muted-text">출고 사진</div><img src="${outPhoto}" style="width:100%;border-radius:8px;margin-top:4px" />` : "";
+  const outPhotos = photoUrlsFromMemo(r.memo, "OUT_PHOTO");
+  $("returnOutPhoto").innerHTML = outPhotos.length ? `<div class="muted-text">출고 사진 ${outPhotos.length}장</div>` + outPhotos.map((u) => `<img src="${u}" style="width:100%;border-radius:8px;margin-top:4px" />`).join("") : "";
   $("returnPhoto").value = "";
   $("returnChecklist").innerHTML = "";
   if (setObj) {
@@ -1652,8 +1652,8 @@ $("returnForm").addEventListener("submit", async (e) => {
   let finalMemo = memo;
   const keptTags = String(origRental?.memo || "").match(/\[(OUT|IN)_PHOTO:[^\]]+\]/g) || [];
   try {
-    const photoUrl = await uploadRentalPhoto($("returnPhoto").files[0], "in");
-    if (photoUrl) keptTags.push(`[IN_PHOTO:${photoUrl}]`);
+    const photoUrls = await uploadRentalPhotos($("returnPhoto").files, "in");
+    photoUrls.forEach((u) => keptTags.push(`[IN_PHOTO:${u}]`));
   } catch (err) {
     $("returnError").textContent = err.message;
     $("returnError").classList.remove("hidden");
@@ -1768,8 +1768,8 @@ function activeAiKey() {
 }
 
 window.aiCheckOutPhoto = async function () {
-  const file = $("rentalPhoto").files[0];
-  if (!file) { alert("출고 사진을 먼저 선택하세요."); return; }
+  const files = [...$("rentalPhoto").files];
+  if (!files.length) { alert("출고 사진을 먼저 선택하세요."); return; }
   const set = state.sets.find((x) => x.id === $("rentalSetId").value);
   const cd = set ? setGanapCd(set) : "";
   if (!cd) { alert("이 세트에 가납SET이 연결되어 있지 않아요."); return; }
@@ -1781,14 +1781,14 @@ window.aiCheckOutPhoto = async function () {
   if (!ordered.length) { alert("먼저 'AI 키 관리'에서 Gemini API 키를 등록하세요."); return; }
   const btn = $("btnAiCheckOut"); btn.disabled = true; btn.textContent = "AI 확인 중...";
   try {
-    const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+    const imgParts = await filesToImageParts(files);
     const list = items.map((it, i) => ({ idx: i, code: it.item_cd, name: it.item_nm, spec: it.item_size, base: Number(it.ba_quant) || 0 }));
     const prompt = `출고 전 세트 사진입니다. 구성품 목록(JSON): ${JSON.stringify(list)} 각 품목마다 사진에서 보이는 개수(found)를 세어 주의: 와셔(Washer)는 스크류 머리 아래에 끼워진 넓은 링 모양 부품으로, 스크류 랙 아래쪽 행(긴 길이 행)에 스크류와 함께 꽂혀 있습니다. 와셔 품목은 링이 보이는 개수를 따로 세세요. JSON 배열로만 답하세요. 형식: [{"idx":0,"found":2}]`;
     let json = null, lastErr = "";
     for (const k of ordered) {
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(k.key)}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || "image/jpeg", data: String(dataUrl).split(",")[1] } }] }] }),
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, ...imgParts] }] }),
       });
       json = await resp.json();
       if (resp.ok) break;
@@ -1811,13 +1811,13 @@ window.aiFillRemaining = async function () {
   const allKeys = loadAiKeys();
   const orderedKeys = [...allKeys.filter((k) => k.active), ...allKeys.filter((k) => !k.active)];
   if (!orderedKeys.length) { alert("먼저 'AI 키 관리'에서 Gemini API 키를 등록하세요."); return; }
-  const file = $("returnPhoto").files[0];
-  if (!file) { alert("입고 사진을 먼저 선택하세요."); return; }
+  const files = [...$("returnPhoto").files];
+  if (!files.length) { alert("입고 사진을 먼저 선택하세요."); return; }
   const items = JSON.parse($("returnChecklist").dataset.items || "[]");
   if (!items.length) { alert("구성품 체크리스트가 없습니다."); return; }
   const btn = $("btnAiFill"); btn.disabled = true; btn.textContent = "AI 인식 중...";
   try {
-    const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+    const imgParts = await filesToImageParts(files);
     const prompt = `사진 속 세트 구성품의 남은 수량을 세어주세요. 구성품 목록(JSON): ${JSON.stringify(items.map((it,i)=>({idx:i,code:it.code,name:it.name,spec:it.spec,base:it.base})))} 각 품목마다 사진에서 보이는 개수(remaining)를 추정해 주의: 와셔(Washer)는 스크류 머리 아래에 끼워진 넓은 링 모양 부품으로, 스크류 랙 아래쪽 행(긴 길이 행)에 스크류와 함께 꽂혀 있습니다. 와셔 품목은 링이 보이는 개수를 따로 세세요. JSON 배열로만 답하세요. 형식: [{"idx":0,"remaining":2}]`;
     let json = null; let lastErr = "";
     for (const entry of orderedKeys) {
@@ -1825,7 +1825,7 @@ window.aiFillRemaining = async function () {
       try {
         resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(entry.key)}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || "image/jpeg", data: String(dataUrl).split(",")[1] } }] }] }),
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, ...imgParts] }] }),
         });
       } catch (e) { lastErr = e.message; continue; }
       json = await resp.json().catch(() => null);
@@ -1896,12 +1896,13 @@ window.shareRentalPhoto = async function (rentalId) {
 window.showRentalPhotos = function (rentalId) {
   const r = state.rentals.find((x) => x.id === rentalId);
   if (!r) return;
-  const out = photoUrlFromMemo(r.memo, "OUT_PHOTO");
-  const inn = photoUrlFromMemo(r.memo, "IN_PHOTO");
+  const outs = photoUrlsFromMemo(r.memo, "OUT_PHOTO");
+  const inns = photoUrlsFromMemo(r.memo, "IN_PHOTO");
+  const out = outs[0] || ""; const inn = inns[0] || "";
   $("removeCompTitle").textContent = "출고·입고 사진";
   $("removeCompBody").innerHTML = `
-    ${out ? `<div class="muted-text">출고 사진</div><img src="${out}" style="width:100%;border-radius:8px;margin:4px 0 12px" />` : ""}
-    ${inn ? `<div class="muted-text">입고 사진</div><img src="${inn}" style="width:100%;border-radius:8px;margin:4px 0" />` : ""}
+    ${outs.length ? `<div class="muted-text">출고 사진 ${outs.length}장</div>` + outs.map((u) => `<img src="${u}" style="width:100%;border-radius:8px;margin:4px 0 12px" />`).join("") : ""}
+    ${inns.length ? `<div class="muted-text">입고 사진 ${inns.length}장</div>` + inns.map((u) => `<img src="${u}" style="width:100%;border-radius:8px;margin:4px 0" />`).join("") : ""}
     ${!out && !inn ? '<div class="empty-state">저장된 사진이 없습니다.</div>' : `<button type="button" class="btn btn-primary" style="width:100%" onclick="shareRentalPhoto('${rentalId}')">카카오톡으로 공유</button>`}`;
   openModal("removeCompModal");
 };
@@ -1912,6 +1913,22 @@ function photoBtn(r) {
 }
 function cleanMemo(memo) {
   return String(memo || "").replace(/\[(OUT|IN)_PHOTO:[^\]]+\]/g, "").trim() || "-";
+}
+function photoUrlsFromMemo(memo, tag) {
+  return [...String(memo || "").matchAll(new RegExp(`\\[${tag}:([^\\]]+)\\]`, "g"))].map((m) => m[1]);
+}
+async function uploadRentalPhotos(files, prefix) {
+  const urls = [];
+  for (const f of files) { const u = await uploadRentalPhoto(f, prefix); if (u) urls.push(u); }
+  return urls;
+}
+async function filesToImageParts(files) {
+  const parts = [];
+  for (const file of files) {
+    const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(file); });
+    parts.push({ inline_data: { mime_type: file.type || "image/jpeg", data: String(dataUrl).split(",")[1] } });
+  }
+  return parts;
 }
 function photoUrlFromMemo(memo, tag) {
   const m = String(memo || "").match(new RegExp(`\\[${tag}:([^\\]]+)\\]`));
@@ -2023,8 +2040,8 @@ $("rentalForm").addEventListener("submit", async (e) => {
   let memo = $("rentalMemo").value.trim();
   const out_worker = $("rentalOutWorker").value.trim();
   try {
-    const photoUrl = await uploadRentalPhoto($("rentalPhoto").files[0], "out");
-    if (photoUrl) memo = `${memo} [OUT_PHOTO:${photoUrl}]`.trim();
+    const photoUrls = await uploadRentalPhotos($("rentalPhoto").files, "out");
+    if (photoUrls.length) memo = `${memo} ${photoUrls.map((u) => `[OUT_PHOTO:${u}]`).join(" ")}`.trim();
   } catch (err) {
     $("rentalError").textContent = err.message;
     $("rentalError").classList.remove("hidden");

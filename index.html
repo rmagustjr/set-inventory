@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
   <title>세트 제품 수불 관리</title>
-  <link rel="stylesheet" href="style.css?v=20261219aj" />
+  <link rel="stylesheet" href="style.css?v=20261219ak" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -257,8 +257,8 @@
           <input id="rentalUsageSummary" type="text" placeholder="예: Novle Screw Ø2.5x14mm 2ea" />
         </label>
         <label class="field">
-          <span>출고 사진 (촬영 또는 업로드)</span>
-          <input id="rentalPhoto" type="file" accept="image/*" />
+          <span>출고 사진 (촬영 또는 업로드, 여러 장 가능)</span>
+          <input id="rentalPhoto" type="file" accept="image/*" multiple />
         </label>
         <button type="button" id="btnAiCheckOut" class="btn btn-outline" onclick="aiCheckOutPhoto()">AI로 빠진 구성품 확인</button>
         <div id="aiCheckOutResult" style="margin-top:8px"></div>
@@ -299,8 +299,8 @@
             </div>
             <div id="returnCalendar" class="mini-cal"></div>
             <label class="field" style="margin-top: 10px;">
-              <span>입고 사진 (촬영 또는 업로드)</span>
-              <input id="returnPhoto" type="file" accept="image/*" />
+              <span>입고 사진 (촬영 또는 업로드, 여러 장 가능)</span>
+              <input id="returnPhoto" type="file" accept="image/*" multiple />
             </label>
             <div id="returnOutPhoto"></div>
           </div>
@@ -596,6 +596,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261219aj"></script>
+  <script src="app.js?v=20261219ak"></script>
 </body>
 </html>
