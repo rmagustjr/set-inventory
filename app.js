@@ -1141,7 +1141,7 @@ document.querySelectorAll(".tab").forEach((t) => {
         <td>${escapeHtml(r.partner_name || "-")}</td>
         <td>${escapeHtml(formatOutDate(r))}</td>
         <td>${escapeHtml(r.in_date)}</td>
-        <td><button class="btn btn-sm btn-outline" onclick="showLastInfo('사용량','${escapeHtml(r.setName)}','${escapeHtml(r.usageText)}')">사용량</button>${photoBtn(r)}</td>
+        <td><button class="btn btn-sm btn-outline" onclick="showUsageInfo('${escapeHtml(r.setName)}','${escapeHtml(r.partner_name || '-')}','${escapeHtml(r.usageText || '-')}')">사용량</button>${photoBtn(r)}</td>
         ${
           state.isEditor
             ? `<td><button class="btn btn-sm btn-ghost" onclick="openEditRental('${r.id}')">수정</button></td>`
@@ -2911,3 +2911,5 @@ $("btnMore")?.addEventListener("click", (e) => { e.stopPropagation(); $("moreMen
 document.addEventListener("click", (e) => { if (!e.target.closest(".more-wrap")) $("moreMenu")?.classList.add("hidden"); });
 
 window.showLastInfo=function(name,partner,date){$("removeCompTitle").textContent=name;$("removeCompBody").innerHTML=`<div style="font-size:16px;line-height:2">최근 거래처: <b>${partner}</b><br>최근 반납일: <b>${date}</b></div>`;openModal("removeCompModal");};
+
+window.showUsageInfo=function(name,partner,usage){$("removeCompTitle").textContent=name+" 사용량";$("removeCompBody").innerHTML=`<div style="font-size:15px;line-height:1.8">거래처: <b>${partner}</b><br>${usage.split(",").map(x=>x.trim()).join("<br>")}</div>`;openModal("removeCompModal");};
