@@ -443,12 +443,11 @@ async function refreshAuth() {
 async function loadData() {
   try{const c=JSON.parse(localStorage.getItem("setCache")||"null");if(c&&!state.sets.length){state.sets=c.sets;state.rentals=c.rentals;state.removeSets=c.removeSets;state.removeLogs=c.removeLogs;render();}}catch(e){}
   $("loadingBar").classList.remove("hidden");
-  const [setsRes, rentalsRes, remRes, remLogRes, partnersData, mesItemsData] = await Promise.all([
+  const [setsRes, rentalsRes, remRes, remLogRes, mesItemsData] = await Promise.all([
     sb.from("sets").select("*").order("sort_order").order("name"),
     sb.from("rentals").select("*").order("out_date", { ascending: true }),
     sb.from("remove_sets").select("*").order("sort_order").order("name"),
     sb.from("remove_set_logs").select("*").order("tx_date", { ascending: false }).order("created_at", { ascending: false }),
-    state.partners.length ? Promise.resolve(state.partners) : fetchAllRows("partners", "name"),
     Promise.resolve(state.mesItems),
   ]);
 
@@ -461,13 +460,13 @@ async function loadData() {
   state.rentals = rentalsRes.data || [];
   state.removeSets = remRes.data || [];
   state.removeLogs = remLogRes.data || [];
-  state.partners = partnersData || [];
   state.mesItems = mesItemsData || [];
 
   $("loadingBar").classList.add("hidden");
   try{localStorage.setItem("setCache",JSON.stringify({sets:state.sets,rentals:state.rentals,removeSets:state.removeSets,removeLogs:state.removeLogs}));}catch(e){}
   render();
   if(!state.mesItems.length) fetchAllRows("mes_items","code").then(d=>state.mesItems=d||[]);
+  if(!state.partners.length) fetchAllRows("partners","name").then(d=>state.partners=d||[]);
 }
 
 function getComputedViews() {
