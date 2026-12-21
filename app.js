@@ -465,7 +465,7 @@ async function loadData() {
   $("loadingBar").classList.add("hidden");
   try{localStorage.setItem("setCache",JSON.stringify({sets:state.sets,rentals:state.rentals,removeSets:state.removeSets,removeLogs:state.removeLogs}));}catch(e){}
   render();
-  const rl=$("requesterList"); if(rl){const names=[...new Set(state.rentals.map(r=>requesterOf(r.memo)).filter(x=>x&&x!=="-"))]; rl.innerHTML=names.map(n=>`<option value="${escapeHtml(n)}">`).join("");}
+  const rl=$("requesterList"); if(rl){const names=[...new Set([...['강미정', '금현석', '김경', '김경민', '김광태', '김대식', '김동우', '김민섭', '김상훈', '나연우', '남민혁', '성민기', '성환영', '안효정', '여주현', '원유옥', '원유옥-1', '유성희', '이상용', '이원건', '이준희', '이현정', '이희원', '장의근', '장재준', '장현준', '장효진', '정은지', '정한솔', '정한솔', '조광준'],...state.rentals.map(r=>requesterOf(r.memo)).filter(x=>x&&x!=="-")])]; rl.innerHTML=names.map(n=>`<option value="${escapeHtml(n)}">`).join("");}
   if(!state.mesItems.length) fetchAllRows("mes_items","code").then(d=>state.mesItems=d||[]);
   if(!state.partners.length) fetchAllRows("partners","name").then(d=>state.partners=d||[]);
 }
