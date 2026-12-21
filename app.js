@@ -986,8 +986,8 @@ window.openStatPopup = function (type) {
   $("removeCompTitle").textContent = `${statPopupTitle} (${rows.length}건)`;
   $("removeCompBody").innerHTML = `
     <div style="display:flex;justify-content:flex-end;margin-bottom:8px">${type === "history" ? '<button type="button" class="btn btn-sm btn-outline" onclick="openOverdueReport()">장기 미반납 업체별</button>' : ""}<button type="button" class="btn btn-sm btn-primary" onclick="downloadStatExcel()">엑셀로 변환</button></div>
-    <table class="stat-table"><thead><tr><th>세트명</th><th>업체명</th><th>요청자</th><th>출고일</th><th>경과일</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr class="${r.세트명.includes("(리무브)") ? "remove-row" : ""}"><td><strong>${escapeHtml(r.세트명)}</strong></td><td class="c-partner">${escapeHtml(r.업체명)}</td><td>${escapeHtml(r.요청자||"-")}</td><td class="c-date">${escapeHtml(r.출고일 || "-")}</td><td><span class="badge badge-danger">${escapeHtml(r.비고 || "-")}</span></td></tr>`).join("") || '<tr><td colspan="5">없음</td></tr>'}</tbody></table>`;
+    <table class="stat-table"><thead><tr><th>세트명</th><th>업체명</th><th>요청자</th><th>출고자</th><th>출고일</th><th>경과일</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr class="${r.세트명.includes("(리무브)") ? "remove-row" : ""}"><td><strong>${escapeHtml(r.세트명)}</strong></td><td class="c-partner">${escapeHtml(r.업체명)}</td><td>${escapeHtml(r.요청자||"-")}</td><td>${escapeHtml(r.출고자||"-")}</td><td class="c-date">${escapeHtml(r.출고일 || "-")}</td><td><span class="badge badge-danger">${escapeHtml(r.비고 || "-")}</span></td></tr>`).join("") || '<tr><td colspan="6">없음</td></tr>'}</tbody></table>`;
   openModal("removeCompModal");
 };
 window.downloadStatExcel = function () {
@@ -1000,17 +1000,17 @@ let overdueReportRows = [];
 window.openOverdueReport = function () {
   const items = state.rentals.map((r) => {
     const days = Math.max(0, diffDays(r.out_date, r.in_date || todayStr()));
-    return { req: requesterOf(r.memo), partner: r.partner_name || "-", setName: state.sets.find((x) => x.id === r.set_id)?.name || "-", out: r.out_date || "-", inn: r.in_date || "미반납", days };
+    return { worker: r.out_worker||"-", req: requesterOf(r.memo), partner: r.partner_name || "-", setName: state.sets.find((x) => x.id === r.set_id)?.name || "-", out: r.out_date || "-", inn: r.in_date || "미반납", days };
   }).filter((x) => x.days >= 7);
   const counts = {};
   items.forEach((x) => counts[x.partner] = (counts[x.partner] || 0) + 1);
   items.sort((a, b) => counts[b.partner] - counts[a.partner] || a.partner.localeCompare(b.partner) || b.days - a.days);
-  overdueReportRows = items.map((x) => ({ 업체명: x.partner, 총횟수: counts[x.partner], 세트명: x.setName, 요청자: x.req, 출고일: x.out, 반납일: x.inn, 경과일: x.days }));
+  overdueReportRows = items.map((x) => ({ 업체명: x.partner, 총횟수: counts[x.partner], 세트명: x.setName, 요청자: x.req, 출고자: x.worker, 출고일: x.out, 반납일: x.inn, 경과일: x.days }));
   $("removeCompTitle").textContent = "7일 이상 장기 미반납 업체별";
   $("removeCompBody").innerHTML = `
     <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button type="button" class="btn btn-sm btn-primary" onclick="downloadOverdueExcel()">엑셀로 변환</button></div>
-    <table class="stat-table"><thead><tr><th>업체명</th><th>총횟수</th><th>세트명</th><th>요청자</th><th>출고일</th><th>반납일</th><th>경과일</th></tr></thead>
-    <tbody>${overdueReportRows.map((r) => `<tr><td style="color:#2563eb;font-weight:800">${escapeHtml(r.업체명)}</td><td><span class="badge badge-danger">${r.총횟수}회</span></td><td><strong>${escapeHtml(r.세트명)}</strong></td><td>${escapeHtml(r.요청자)}</td><td class="c-date">${escapeHtml(r.출고일)}</td><td>${escapeHtml(r.반납일)}</td><td><span class="badge badge-danger">${r.경과일}일</span></td></tr>`).join("") || '<tr><td colspan="7">없음</td></tr>'}</tbody></table>`;
+    <table class="stat-table"><thead><tr><th>업체명</th><th>총횟수</th><th>세트명</th><th>요청자</th><th>출고자</th><th>출고일</th><th>반납일</th><th>경과일</th></tr></thead>
+    <tbody>${overdueReportRows.map((r) => `<tr><td style="color:#2563eb;font-weight:800">${escapeHtml(r.업체명)}</td><td><span class="badge badge-danger">${r.총횟수}회</span></td><td><strong>${escapeHtml(r.세트명)}</strong></td><td>${escapeHtml(r.요청자)}</td><td>${escapeHtml(r.출고자)}</td><td class="c-date">${escapeHtml(r.출고일)}</td><td>${escapeHtml(r.반납일)}</td><td><span class="badge badge-danger">${r.경과일}일</span></td></tr>`).join("") || '<tr><td colspan="8">없음</td></tr>'}</tbody></table>`;
   openModal("removeCompModal");
 };
 window.downloadOverdueExcel = function () {
@@ -1103,7 +1103,7 @@ document.querySelectorAll(".tab").forEach((t) => {
     const source = state.tab === "overdue" ? overdueList : rentedList;
     rows = filterBySearch(source, ["setName", "partner_name", "memo", "out_worker"]);
     thead.innerHTML = `<tr>
-      <th>세트명</th><th>거래처</th><th>요청자</th><th>출고일</th><th>경과일</th>
+      <th>세트명</th><th>거래처</th><th>요청자</th><th>출고자</th><th>출고일</th><th>경과일</th>
       ${state.isEditor ? "<th>작업</th>" : ""}
     </tr>`;
     tbody.innerHTML = rows
@@ -1113,7 +1113,7 @@ document.querySelectorAll(".tab").forEach((t) => {
         const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
         return `<tr class="has-partner-accent ${isOver ? "row-overdue" : ""}" ${accentStyle}>
           <td><strong>${escapeHtml(r.setName)}</strong></td>
-          <td>${escapeHtml(r.partner_name || "-")}</td><td>${escapeHtml(requesterOf(r.memo))}</td>
+          <td>${escapeHtml(r.partner_name || "-")}</td><td>${escapeHtml(requesterOf(r.memo))}</td><td>${escapeHtml(r.out_worker||"-")}</td>
           <td>${escapeHtml(formatOutDate(r))}</td>
           <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${r.days}일째</span>${photoBtn(r)}</td>
           ${
@@ -1132,7 +1132,7 @@ document.querySelectorAll(".tab").forEach((t) => {
   } else if (state.tab === "history") {
     rows = filterBySearch(pastRentals, ["setName", "partner_name", "usageText", "memo", "out_worker", "in_worker"]);
     thead.innerHTML = `<tr>
-      <th>세트명</th><th>거래처</th><th>요청자</th><th>출고일</th><th>입고일</th><th>사용량</th>
+      <th>세트명</th><th>거래처</th><th>요청자</th><th>출고자</th><th>출고일</th><th>입고일</th><th>사용량</th>
       ${state.isEditor ? "<th>작업</th>" : ""}
     </tr>`;
     tbody.innerHTML = rows
@@ -1141,7 +1141,7 @@ document.querySelectorAll(".tab").forEach((t) => {
         const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
         return `<tr class="has-partner-accent" ${accentStyle}>
         <td><strong>${escapeHtml(r.setName)}</strong></td>
-        <td>${escapeHtml(r.partner_name || "-")}</td><td>${escapeHtml(requesterOf(r.memo))}</td>
+        <td>${escapeHtml(r.partner_name || "-")}</td><td>${escapeHtml(requesterOf(r.memo))}</td><td>${escapeHtml(r.out_worker||"-")}</td>
         <td>${escapeHtml(formatOutDate(r))}</td>
         <td>${escapeHtml(r.in_date)}</td>
         <td><button class="btn btn-sm btn-outline" onclick="showUsageInfo('${escapeHtml(r.setName)}','${escapeHtml(r.partner_name || '-')}','${escapeHtml(r.usageText || '-')}')">사용량</button>${photoBtn(r)}</td>
@@ -1169,7 +1169,7 @@ document.querySelectorAll(".tab").forEach((t) => {
     } else if (sub === "rented") {
       rows = filterBySearch(remViews.activeOut, ["itemName", "partner_name", "worker_name", "note"]);
       thead.innerHTML = `<tr>
-        <th>품목명</th><th>거래처</th><th>요청자</th><th>출고일</th><th>경과일</th><th>수량</th>
+        <th>품목명</th><th>거래처</th><th>요청자</th><th>출고자</th><th>출고일</th><th>경과일</th><th>수량</th>
         ${state.isEditor ? "<th>작업</th>" : ""}
       </tr>`;
       tbody.innerHTML = rows
@@ -1179,7 +1179,7 @@ document.querySelectorAll(".tab").forEach((t) => {
           const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
           return `<tr class="has-partner-accent ${isOver ? "row-overdue" : ""}" ${accentStyle}>
           <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
-          <td>${escapeHtml(l.partner_name || "-")}</td><td>${escapeHtml(requesterOf(l.note))}</td>
+          <td>${escapeHtml(l.partner_name || "-")}</td><td>${escapeHtml(requesterOf(l.note))}</td><td>${escapeHtml(l.worker_name||"-")}</td>
           <td>${escapeHtml(l.tx_date)}</td>
           <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${l.days}일째</span></td>
           <td>${l.qty}개</td>
@@ -1197,7 +1197,7 @@ document.querySelectorAll(".tab").forEach((t) => {
     } else if (sub === "history") {
       rows = filterBySearch(remViews.history, ["itemName", "partner_name", "worker_name", "in_worker", "note"]);
       thead.innerHTML = `<tr>
-        <th>품목명</th><th>거래처</th><th>요청자</th><th>출고일</th><th>반납일</th><th>수량</th>
+        <th>품목명</th><th>거래처</th><th>요청자</th><th>출고자</th><th>출고일</th><th>반납일</th><th>수량</th>
         ${state.isEditor ? "<th>작업</th>" : ""}
       </tr>`;
       tbody.innerHTML = rows
@@ -1210,7 +1210,7 @@ document.querySelectorAll(".tab").forEach((t) => {
               : `<span class="badge badge-ok">반납 완료</span>`;
           return `<tr class="has-partner-accent" ${accentStyle}>
           <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
-          <td>${escapeHtml(l.partner_name || "-")}</td><td>${escapeHtml(requesterOf(l.note))}</td>
+          <td>${escapeHtml(l.partner_name || "-")}</td><td>${escapeHtml(requesterOf(l.note))}</td><td>${escapeHtml(l.worker_name||"-")}</td>
           <td>${escapeHtml(l.tx_date)}</td>
           <td>${escapeHtml(l.in_date || "-")}</td>
           <td>${l.qty}개</td>
