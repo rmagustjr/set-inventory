@@ -1675,7 +1675,7 @@ $("returnForm").addEventListener("submit", async (e) => {
 
   closeModal("returnModal");
   await loadData();
-  showUsageShare(origRental?.partner_name, usage_items, state.sets.find((x) => x.id === origRental?.set_id)?.name);
+  window._lastInPhotos=keptTags.filter(t=>t.startsWith("[IN_PHOTO:")).map(t=>t.slice(10,-1));showUsageShare(origRental?.partner_name, usage_items, state.sets.find((x) => x.id === origRental?.set_id)?.name);
 });
 
 
@@ -1701,12 +1701,8 @@ window.shareOutText = async function () {
   catch (e) { if (e.name !== "AbortError") alert("공유 실패: " + e.message); }
 };
 window.shareUsageText = async function () {
-  const text = window._lastUsageText || "";
-  try {
-    if (navigator.share) { await navigator.share({ text }); return; }
-    await navigator.clipboard.writeText(text);
-    alert("사용량이 복사됐어요. 카톡에 붙여넣으세요.");
-  } catch (e) { if (e.name !== "AbortError") alert("공유 실패: " + e.message); }
+  try { await sharePhotosText(window._lastInPhotos || [], window._lastUsageText || ""); }
+  catch (e) { if (e.name !== "AbortError") alert("공유 실패: " + e.message); }
 };
 function showUsageShare(partner, items, setName) {
   const lines = items.length
