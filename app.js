@@ -72,7 +72,7 @@ function diffDays(fromStr, toStr = todayStr()) {
 }
 
 function formatOutDate(r) {
-  return r.out_label ? `${r.out_label} (${r.out_date})` : r.out_date;
+  const d=String(r.out_date||"").slice(5); return r.out_label ? `${r.out_label} (${d})` : d;
 }
 
 function escapeHtml(s) {
@@ -1143,7 +1143,7 @@ document.querySelectorAll(".tab").forEach((t) => {
         <td><strong>${escapeHtml(r.setName)}</strong></td>
         <td>${escapeHtml(r.partner_name || "-")}</td><td>${escapeHtml(requesterOf(r.memo))}</td>
         <td>${escapeHtml(formatOutDate(r))}</td><td>${escapeHtml(r.out_worker||"-")}</td>
-        <td>${escapeHtml(r.in_date)}</td><td>${escapeHtml(r.in_worker||"-")}</td>
+        <td>${escapeHtml(String(r.in_date||"").slice(5))}</td><td>${escapeHtml(r.in_worker||"-")}</td>
         <td><button class="btn btn-sm btn-outline" onclick="showUsageInfo('${escapeHtml(r.setName)}','${escapeHtml(r.partner_name || '-')}','${escapeHtml(r.usageText || '-')}')">사용량</button>${photoBtn(r)}</td>
         ${
           state.isEditor
