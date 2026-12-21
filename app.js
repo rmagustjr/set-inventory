@@ -1248,14 +1248,8 @@ document.querySelectorAll(".tab").forEach((t) => {
 
 
 
-function compQtyText(name) {
-  if (name === "Screw Driver Handle") return "공용 기구 IS08-01";
-  const setCd = REMOVE_SET_MAP[name];
-  if (!setCd || !state.ganapLoaded) return "";
-  const items = ganapItemsOf(setCd);
-  const total = items.reduce((sum, it) => sum + (Number(it.ba_quant) || 0), 0);
-  return `구성품 ${items.length}종 · 총 ${total}개`;
-}
+const REMOVE_COMP={"CHS": [["IP30-10", "Screw Driver", "Ø3.5mm", 1], ["IP30-28", "Lag Screw Inserter", "-", 1], ["IP30-29", "Lag Screw Driver", "-", 1], ["IP30-30", "Removal Driver", "-", 1], ["IS16-07", "Gudie Pin", "Ø6.5mm (2.9 Out Dia.)", 3]], "Large Tibia": [["IS08-01", "Screw Driver Handle", "-", 1], ["IS03-H25", "Screw Driver Shaft", "Hex2.5", 1], ["IS05-T15", "Screw Driver Shaft", "T15", 1]], "Large Femur": [["IS08-01", "Screw Driver Handle", "-", 1], ["IS03-H35", "Screw Driver Shaft", "Hex. 3.5", 1], ["IS05-T25", "Screw Driver Shaft", "T25", 1]], "HTO": [["IS08-01", "Screw Driver Handle", "-", 1], ["IP50-12", "Insert Holder", "Ø4.0mm", 1], ["IS03-H35", "Screw Driver Shaft", "Hex. 3.5", 1], ["IS05-T25", "Screw Driver Shaft", "T25", 1], ["IS03-H25", "Screw Driver Shaft", "Hex2.5", 1]], "HTO 구형": [["IS14-05", "Driver", "Ø4.0mm (2.5 Hexa)", 1], ["IS15-03", "Power Driver", "Ø5.0mm (3.5 Hexa)", 1], ["IP30-10", "Screw Driver", "Ø3.5mm", 1], ["IP50-12", "Insert Holder", "Ø4.0mm", 1], ["C577", "Insert Holder", "Ø3.0mm", 1]], "PFN Nail 신형": [["IN51-02", "Guide Wire", "Ø3.0", 3], ["IN51-18", "Spanner", "-", 1], ["IN51-33", "Flexible Driver", "-", 1], ["IN51-39", "Distal Locking Screw Driver", "-", 1], ["IN51-41", "Lag Screw Extractor", "-", 1], ["IN51-42", "Extractor Hammer", "-", 1], ["IN51-43", "Remove Connecting Screw", "-", 1], ["IN51-44", "Nail Extractor", "-", 1], ["IN51-52", "Locking End Cap Driver", "-", 1], ["IN51-32", "Lag Screw Driver", "-", 1]], "Tibia(Femur) Nail 1": [["IN75-10", "Extractor Large Bolt", "-", 1], ["IN75-11", "Wrench Spanner", "-", 2], ["IN75-12", "Slide Hammer", "-", 1], ["IN75-23", "Driver", "-", 1]], "mini": [["IS03-02", "Driver - Pick Up Handle", "2.0 Cross Screw Only", 1], ["IS40-03", "Driver - Pick Up Tip", "Mini-2.0 Cross Screw Only", 1]], "VPS 3.2": [["C0002", "Guide Pin", "Ø3.2", 2], ["C0004", "Screw Driver Shaft", "Ø3.2", 1], ["IS08-01", "Screw Driver Handle", "-", 1]], "VPS 4.0": [["C0012", "Guide Pin", "Ø4.0", 2], ["C0014", "Screw Driver Shaft", "Ø4.0", 1], ["IS08-01", "Screw Driver Handle", "-", 1]], "VPS5.0/6.0": [["C0022", "Guide Pin", "Ø5.0/6.0", 2], ["C0024", "Screw Driver Shaft", "Ø5.0/6.0", 1], ["IS08-01", "Screw Driver Handle", "-", 1]], "4.0CCS": [["IS14-02", "Cannulated Driver", "Ø4.0mm (2.5 Hexa)", 1], ["IS14-03", "Power Driver", "Ø4.0mm (2.5 Hexa)", 1], ["IS14-07", "Gudie Pin", "Ø4.0mm (1.4 Out Dia.)", 2]], "5.0CCS": [["IS15-02", "Cannulated Driver", "Ø5.0mm (3.5 Hexa)", 1], ["IS15-03", "Power Driver", "Ø5.0mm (3.5 Hexa)", 1], ["IS15-07", "Gudie Pin", "Ø5.0mm (2.0 Out Dia.)", 2]], "6.5CCS": [["IS16-02", "Cannulated Driver", "Ø6.5mm (5.0 Hexa)", 1], ["IS16-03", "Power Driver", "Ø6.5mm (5.0 Hexa)", 1], ["IS16-07", "Gudie Pin", "Ø6.5mm (2.9 Out Dia.)", 2]], "Radius": [["IP20-16", "Screw Driver-ST", "HEX 2.0mm", 1]], "Small": [["IP20-17", "Screw Driver-ST", "HEX 2.5mm", 1]], "Small Novel": [["IP20-17", "Screw Driver-ST", "HEX 2.5mm", 1]], "Small Novle": [["IP20-17", "Screw Driver-ST", "HEX 2.5mm", 1]], "EF Wrist": [["C346", "T-Wrench", "Ø4.0", 1]], "EF mini": [["C309", "T-Wrench", "Ø3.0mm", 1]], "Spine 구형": [["C616", "Screw Driver", "-", 1], ["C624", "Rod Holder", "-", 1], ["C628", "Power Holder", "-", 1], ["C633", "Cross Link Driver", "-", 1], ["C634", "Driver", "-", 1], ["C635", "Driver", "-", 1], ["C636", "Final Mono Screw Driver", "-", 1]], "Elbow": [["IS05-T8.32", "Screw Driver Shaft", "T8", 1], ["IS05-T15.32", "Screw Driver Shaft", "T15", 1], ["IS04-H20.32", "Cannulated Screw Driver Shaft", "Hexa 2.0 (Elbow)", 1], ["IS04-H25.32", "Cannulated Screw Driver Shaft", "Hexa 2.5 (Elbow)", 1], ["IS08-04", "Screw Driver Handle", "I Compact (Elbow)", 1]], "Spine 신형": [["IS60-11", "Rod Power Holder", "-", 1], ["IS60-27", "Torque T-Handle", "-", 1], ["IS60-01", "HANDLE-T", "-", 1], ["IS60-T30L", "T30 DRIVER SHAFT", "-", 2], ["IS60-22", "Rod Holder", "-", 1], ["IS60-T20", "T20 DRIVER SHAFT", "-", 1]]};
+function compQtyText(name){if(name==="Screw Driver Handle")return "공용 기구 IS08-01";const items=REMOVE_COMP[name];if(!items)return "";return `구성품 ${items.length}종 · 총 ${items.reduce((a,i)=>a+i[3],0)}개`;}
 
 // 리무브세트 구성 보기: 품목명 -> 가납SET(Remove/Removal) 매핑
 const REMOVE_SET_MAP = {
@@ -1294,17 +1288,10 @@ window.openRemoveComposition = async function (removeSetId) {
     body.innerHTML = `<div class="return-info-box"><strong>${COMMON_HANDLE_CODE}</strong><span>Screw Driver Handle</span><span class="muted-text">공용 기구 · 현재 재고 ${item.base_stock ?? 0}개</span></div><div class="empty-state">구성에 IS08-01이 포함된 리무브세트가 출고되면 자동으로 함께 출고되고, 반납 시 자동으로 돌아옵니다.</div>`;
     return;
   }
-  const setCd = item ? REMOVE_SET_MAP[item.name] : null;
-  const set = setCd ? state.ganapSets.find((x) => x.set_cd === setCd) : null;
-  if (!set) {
-    body.innerHTML = `<div class="empty-state">이 품목에 연결된 구성(가납SET)이 없습니다.</div>`;
-    return;
-  }
-  const items = ganapItemsOf(set.set_cd);
-  const totalQty = items.reduce((sum, it) => sum + (Number(it.ba_quant) || 0), 0);
-  body.innerHTML = `
-    <div class="return-info-box"><strong>${escapeHtml(set.set_cd)}</strong><span>${escapeHtml(set.set_nm || "")}</span><span class="muted-text">품목 ${items.length}종 · 총 수량 ${totalQty}</span></div>
-    <div class="comp-list">${items.map((it, i) => `<div class="comp-row"><span class="comp-no">${i + 1}</span><span class="comp-main"><strong>${escapeHtml(it.item_cd || "")}</strong><small>${escapeHtml(it.item_nm || "")} ${escapeHtml(it.item_size || "")}</small></span><span class="comp-qty">${it.ba_quant ?? ""}${escapeHtml(it.item_unit || "")}</span></div>`).join("")}</div>`;
+  const items = item ? REMOVE_COMP[item.name] : null;
+  if (!items) { body.innerHTML = `<div class="empty-state">이 품목에 연결된 구성이 없습니다.</div>`; return; }
+  const totalQty = items.reduce((sum,it)=>sum+it[3],0);
+  body.innerHTML = `<div class="return-info-box"><strong>${escapeHtml(item.name)}</strong><span class="muted-text">품목 ${items.length}종 · 총 수량 ${totalQty}</span></div><div class="comp-list">${items.map((it,i)=>`<div class="comp-row"><span class="comp-no">${i+1}</span><span class="comp-main"><strong>${escapeHtml(it[0])}</strong><small>${escapeHtml(it[1])} ${escapeHtml(it[2])}</small></span><span class="comp-qty">${it[3]}</span></div>`).join("")}</div>`;
 };
 
 function renderRemoveLogs() {
