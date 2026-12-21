@@ -1033,3 +1033,4 @@ table.data-table th:nth-child(2),table.data-table td:nth-child(2){display:none!i
 @media(max-width:640px){.stat-table{font-size:11px!important}.stat-table td,.stat-table th{padding:5px 2px!important;word-break:keep-all}.stat-table td:nth-child(4){white-space:nowrap!important}}
 @media(max-width:640px){table.data-table{table-layout:fixed!important;width:100%!important}table.data-table td,table.data-table th{font-size:10px!important;padding:4px 1px!important;overflow:hidden}table.data-table td:nth-child(4),table.data-table td:nth-child(6){white-space:normal!important;word-break:break-all}}
 @media(max-width:640px){table.data-table td{vertical-align:middle!important}table.data-table .btn-sm{padding:4px 5px!important;font-size:10px!important}}
+@media(max-width:640px){table.data-table td:nth-child(2){font-size:10px!important;word-break:keep-all}table.data-table td:nth-child(4){white-space:nowrap!important}}

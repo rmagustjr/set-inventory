@@ -1180,7 +1180,7 @@ document.querySelectorAll(".tab").forEach((t) => {
           return `<tr class="has-partner-accent ${isOver ? "row-overdue" : ""}" ${accentStyle}>
           <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
           <td>${escapeHtml(l.partner_name || "-")}</td><td>${escapeHtml(requesterOf(l.note))}</td>
-          <td>${escapeHtml(l.tx_date)}</td><td>${escapeHtml(l.worker_name||"-")}</td>
+          <td>${escapeHtml(String(l.tx_date||"").slice(5))}</td><td>${escapeHtml(l.worker_name||"-")}</td>
           <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${l.days}일째</span></td>
           <td>${l.qty}개</td>
           ${
@@ -1211,8 +1211,8 @@ document.querySelectorAll(".tab").forEach((t) => {
           return `<tr class="has-partner-accent" ${accentStyle}>
           <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
           <td>${escapeHtml(l.partner_name || "-")}</td><td>${escapeHtml(requesterOf(l.note))}</td>
-          <td>${escapeHtml(l.tx_date)}</td><td>${escapeHtml(l.worker_name||"-")}</td>
-          <td>${escapeHtml(l.in_date || "-")}</td><td>${escapeHtml(l.in_worker||"-")}</td>
+          <td>${escapeHtml(String(l.tx_date||"").slice(5))}</td><td>${escapeHtml(l.worker_name||"-")}</td>
+          <td>${escapeHtml(String(l.in_date||"-").slice(5))}</td><td>${escapeHtml(l.in_worker||"-")}</td>
           <td>${l.qty}개</td>
           ${
             state.isEditor
@@ -1312,7 +1312,7 @@ function renderRemoveLogs() {
       const pc = getPartnerColor(l.partner_name);
       const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
       return `<tr class="has-partner-accent" ${accentStyle}>
-      <td>${escapeHtml(l.tx_date)}</td>
+      <td>${escapeHtml(String(l.tx_date||"").slice(5))}</td>
       <td><span class="badge ${l.tx_type === "IN" ? "badge-editor" : "badge-warn"}">${l.tx_type === "IN" ? "입고 (+)" : "출고 (-)"}</span></td>
       <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button><div class="comp-qty-sub">${compQtyText(l.itemName)}</div></td>
       <td>${l.qty}개</td>
