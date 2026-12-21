@@ -968,7 +968,7 @@ function render() {
 // 상단 통계 카드 클릭 -> 한줄 목록 팝업 + 엑셀 변환
 let statPopupRows = [];
 let statPopupTitle = "";
-window.openStatPopup = function (type) {
+window.openStatPopup = function (type,from,to) {
   const v = getComputedViews();
   let rows = [];
   if (type === "available") {
@@ -982,10 +982,11 @@ window.openStatPopup = function (type) {
     if (type === "rented") rows.push(...rv.activeOut.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: l.worker_name || "-", 비고: `${l.days}일째` })));
     if (type === "history") rows.push(...rv.history.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: l.worker_name || "-", 비고: `반납 ${l.in_date || l.tx_date || ""}` })));
   }
+  if(from||to) rows=rows.filter(r=>(!from||r.출고일>=from)&&(!to||r.출고일<=to));
   statPopupRows = rows;
   $("removeCompTitle").textContent = `${statPopupTitle} (${rows.length}건)`;
   $("removeCompBody").innerHTML = `
-    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">${type === "history" ? '<button type="button" class="btn btn-sm btn-outline" onclick="openOverdueReport()">장기 미반납 업체별</button>' : ""}<button type="button" class="btn btn-sm btn-primary" onclick="downloadStatExcel()">엑셀로 변환</button></div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">${type === "history" ? `<input type="date" id="histFrom" value="${from||''}" style="flex:1;min-width:110px"><span>~</span><input type="date" id="histTo" value="${to||''}" style="flex:1;min-width:110px"><button type="button" class="btn btn-sm btn-outline" onclick="openStatPopup('history',document.getElementById('histFrom').value,document.getElementById('histTo').value)">조회</button><button type="button" class="btn btn-sm btn-outline" onclick="openOverdueReport()">장기 미반납 업체별</button>` : ""}<button type="button" class="btn btn-sm btn-primary" onclick="downloadStatExcel()">엑셀로 변환</button></div>
     <table class="stat-table"><thead><tr><th>세트명</th><th>업체명</th><th>요청자</th><th>출고일</th><th>출고자</th><th>경과일</th></tr></thead>
     <tbody>${rows.map((r) => `<tr class="${r.세트명.includes("(리무브)") ? "remove-row" : ""}"><td><strong>${escapeHtml(r.세트명)}</strong></td><td class="c-partner">${escapeHtml(r.업체명)}</td><td>${escapeHtml(r.요청자||"-")}</td><td class="c-date">${escapeHtml(r.출고일 || "-")}</td><td>${escapeHtml(r.출고자||"-")}</td><td><span class="badge badge-danger">${escapeHtml(r.비고 || "-")}</span></td></tr>`).join("") || '<tr><td colspan="6">없음</td></tr>'}</tbody></table>`;
   openModal("removeCompModal");
