@@ -977,7 +977,7 @@ window.openStatPopup = function (type) {
   } else {
     const list = type === "rented" ? v.rentedList : type === "overdue" ? v.overdueList : v.pastRentals;
     statPopupTitle = type === "rented" ? "대여중인 세트" : type === "overdue" ? "대여 7일 이상" : "이전 대여 이력";
-    rows = list.map((r) => ({ 세트명: r.setName, 업체명: r.partner_name || "-", 출고일: r.out_date || "", 출고자: r.out_worker || "-", 비고: type === "history" ? `반납 ${r.in_date || ""}` : `${r.days}일째` }));
+    rows = list.map((r) => ({ 세트명: r.setName, 업체명: r.partner_name || "-", 요청자: requesterOf(r.memo), 출고일: r.out_date || "", 출고자: r.out_worker || "-", 비고: type === "history" ? `반납 ${r.in_date || ""}` : `${r.days}일째` }));
     const rv = getRemoveViews();
     if (type === "rented") rows.push(...rv.activeOut.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: l.worker_name || "-", 비고: `${l.days}일째` })));
     if (type === "history") rows.push(...rv.history.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: l.worker_name || "-", 비고: `반납 ${l.in_date || l.tx_date || ""}` })));
@@ -986,8 +986,8 @@ window.openStatPopup = function (type) {
   $("removeCompTitle").textContent = `${statPopupTitle} (${rows.length}건)`;
   $("removeCompBody").innerHTML = `
     <div style="display:flex;justify-content:flex-end;margin-bottom:8px">${type === "history" ? '<button type="button" class="btn btn-sm btn-outline" onclick="openOverdueReport()">장기 미반납 업체별</button>' : ""}<button type="button" class="btn btn-sm btn-primary" onclick="downloadStatExcel()">엑셀로 변환</button></div>
-    <table class="stat-table"><thead><tr><th>세트명</th><th>업체명</th><th>출고일</th><th>경과일</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr class="${r.세트명.includes("(리무브)") ? "remove-row" : ""}"><td><strong>${escapeHtml(r.세트명)}</strong></td><td class="c-partner">${escapeHtml(r.업체명)}</td><td class="c-date">${escapeHtml(r.출고일 || "-")}</td><td><span class="badge badge-danger">${escapeHtml(r.비고 || "-")}</span></td></tr>`).join("") || '<tr><td colspan="4">없음</td></tr>'}</tbody></table>`;
+    <table class="stat-table"><thead><tr><th>세트명</th><th>업체명</th><th>요청자</th><th>출고일</th><th>경과일</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr class="${r.세트명.includes("(리무브)") ? "remove-row" : ""}"><td><strong>${escapeHtml(r.세트명)}</strong></td><td class="c-partner">${escapeHtml(r.업체명)}</td><td>${escapeHtml(r.요청자||"-")}</td><td class="c-date">${escapeHtml(r.출고일 || "-")}</td><td><span class="badge badge-danger">${escapeHtml(r.비고 || "-")}</span></td></tr>`).join("") || '<tr><td colspan="5">없음</td></tr>'}</tbody></table>`;
   openModal("removeCompModal");
 };
 window.downloadStatExcel = function () {
