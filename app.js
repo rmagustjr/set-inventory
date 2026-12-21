@@ -441,6 +441,7 @@ async function refreshAuth() {
 }
 
 async function loadData() {
+  try{const c=JSON.parse(localStorage.getItem("setCache")||"null");if(c&&!state.sets.length){state.sets=c.sets;state.rentals=c.rentals;state.removeSets=c.removeSets;state.removeLogs=c.removeLogs;render();}}catch(e){}
   $("loadingBar").classList.remove("hidden");
   const [setsRes, rentalsRes, remRes, remLogRes, partnersData, mesItemsData] = await Promise.all([
     sb.from("sets").select("*").order("sort_order").order("name"),
@@ -464,6 +465,7 @@ async function loadData() {
   state.mesItems = mesItemsData || [];
 
   $("loadingBar").classList.add("hidden");
+  try{localStorage.setItem("setCache",JSON.stringify({sets:state.sets,rentals:state.rentals,removeSets:state.removeSets,removeLogs:state.removeLogs}));}catch(e){}
   render();
   if(!state.mesItems.length) fetchAllRows("mes_items","code").then(d=>state.mesItems=d||[]);
 }
