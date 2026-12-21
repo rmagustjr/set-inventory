@@ -1658,7 +1658,7 @@ $("returnForm").addEventListener("submit", async (e) => {
   let finalMemo = memo;
   const keptTags = String(origRental?.memo || "").match(/\[(OUT|IN)_PHOTO:[^\]]+\]/g) || [];
   try {
-    const photoUrls = await uploadRentalPhotos($("returnPhoto").files, "in");
+    const photoUrls = await uploadRentalPhotos([...$("returnPhoto").files,...$("returnPhotoCam").files], "in");
     photoUrls.forEach((u) => keptTags.push(`[IN_PHOTO:${u}]`));
   } catch (err) {
     $("returnError").textContent = err.message;
@@ -1778,7 +1778,7 @@ function activeAiKey() {
 }
 
 window.aiCheckOutPhoto = async function () {
-  const files = [...$("rentalPhoto").files];
+  const files = [...$("rentalPhoto").files,...$("rentalPhotoCam").files];
   if (!files.length) { alert("출고 사진을 먼저 선택하세요."); return; }
   const set = state.sets.find((x) => String(x.id) === String($("rentalSetId").value));
   const cd = set ? setGanapCd(set) : "";
@@ -1793,12 +1793,12 @@ window.aiCheckOutPhoto = async function () {
   try {
     const imgParts = await filesToImageParts(files);
     const list = items.map((it, i) => ({ idx: i, code: it.item_cd, name: it.item_nm, spec: it.item_size, base: Number(it.ba_quant) || 0 }));
-    const prompt = `출고 전 세트 사진입니다. 구성품 목록(JSON): ${JSON.stringify(list)} 각 품목마다 사진에서 보이는 개수(found)를 세어주세요. 스크류 랙은 길이별 행으로 되어 있고 행마다 보통 3개씩 꽂혀 있습니다. 빈 구멍은 없는 것으로 세고, 스크류 머리가 보이는 것만 세세요. 여러 장 사진이 있으면 같은 부품을 중복으로 세지 말고 가장 잘 보이는 사진 기준으로 세세요.  주의: 와셔(Washer)는 스크류 머리 아래에 끼워진 넓은 링 모양 부품으로, 스크류 랙 아래쪽 행(긴 길이 행)에 스크류와 함께 꽂혀 있습니다. 와셔 품목은 링이 보이는 개수를 따로 세세요. JSON 배열로만 답하세요. 형식: [{"idx":0,"found":2}]`;
+    const prompt = `출고 전 세트 사진입니다. 구성품 목록(JSON): ${JSON.stringify(list)} 각 품목마다 사진에서 보이는 개수(found)를 세어주세요. 스크류 랙은 길이별 행으로 되어 있고 행마다 보통 3개씩 꽂혀 있습니다. 빈 구멍은 없는 것으로 세고, 스크류 머리가 보이는 것만 세세요. 여러 장 사진이 있으면 같은 부품을 중복으로 세지 말고 가장 잘 보이는 사진 기준으로 세세요.  주의: 와셔(Washer)는 스크류 머리 아래에 끼워진 넓은 링 모양 부품으로, 스크류 랙 아래쪽 행(긴 길이 행)에 스크류와 함께 꽂혀 있습니다. 와셔 품목은 스크류 개수와 별개로, 스크류 머리보다 넓게 퍼진 둥근 테두리(링)가 보이는 개수를 따로 세세요. 링이 스크류 머리에 가려 일부만 보여도 와셔 1개로 세세요. JSON 배열로만 답하세요. 형식: [{"idx":0,"found":2}]`;
     let json = null, lastErr = "";
     for (const k of ordered) {
       const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(k.key)}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ generationConfig:{thinkingConfig:{thinkingBudget:512}}, contents: [{ parts: [{ text: prompt }, ...imgParts] }] }),
+        body: JSON.stringify({ generationConfig:{temperature:0,thinkingConfig:{thinkingBudget:512}}, contents: [{ parts: [{ text: prompt }, ...imgParts] }] }),
       });
       json = await resp.json();
       if (resp.ok) break;
@@ -1821,21 +1821,21 @@ window.aiFillRemaining = async function () {
   const allKeys = loadAiKeys();
   const orderedKeys = [...allKeys.filter((k) => k.active), ...allKeys.filter((k) => !k.active)];
   if (!orderedKeys.length) { alert("먼저 'AI 키 관리'에서 Gemini API 키를 등록하세요."); return; }
-  const files = [...$("returnPhoto").files];
+  const files = [...$("returnPhoto").files,...$("returnPhotoCam").files];
   if (!files.length) { alert("입고 사진을 먼저 선택하세요."); return; }
   const items = JSON.parse($("returnChecklist").dataset.items || "[]");
   if (!items.length) { alert("구성품 체크리스트가 없습니다."); return; }
   const btn = $("btnAiFill"); btn.disabled = true; btn.textContent = "AI 인식 중...";
   try {
     const imgParts = await filesToImageParts(files);
-    const prompt = `사진 속 세트 구성품의 남은 수량을 세어주세요. 구성품 목록(JSON): ${JSON.stringify(items.map((it,i)=>({idx:i,code:it.code,name:it.name,spec:it.spec,base:it.base})))} 각 품목마다 사진에서 보이는 개수(remaining)를 세어주세요. 스크류 랙은 길이별 행으로 되어 있고 행마다 보통 3개씩 꽂혀 있습니다. 빈 구멍은 없는 것으로 세고, 스크류 머리가 보이는 것만 세세요. 여러 장 사진이 있으면 같은 부품을 중복으로 세지 말고 가장 잘 보이는 사진 기준으로 세세요.  주의: 와셔(Washer)는 스크류 머리 아래에 끼워진 넓은 링 모양 부품으로, 스크류 랙 아래쪽 행(긴 길이 행)에 스크류와 함께 꽂혀 있습니다. 와셔 품목은 링이 보이는 개수를 따로 세세요. JSON 배열로만 답하세요. 형식: [{"idx":0,"remaining":2}]`;
+    const prompt = `사진 속 세트 구성품의 남은 수량을 세어주세요. 구성품 목록(JSON): ${JSON.stringify(items.map((it,i)=>({idx:i,code:it.code,name:it.name,spec:it.spec,base:it.base})))} 각 품목마다 사진에서 보이는 개수(remaining)를 세어주세요. 스크류 랙은 길이별 행으로 되어 있고 행마다 보통 3개씩 꽂혀 있습니다. 빈 구멍은 없는 것으로 세고, 스크류 머리가 보이는 것만 세세요. 여러 장 사진이 있으면 같은 부품을 중복으로 세지 말고 가장 잘 보이는 사진 기준으로 세세요.  주의: 와셔(Washer)는 스크류 머리 아래에 끼워진 넓은 링 모양 부품으로, 스크류 랙 아래쪽 행(긴 길이 행)에 스크류와 함께 꽂혀 있습니다. 와셔 품목은 스크류 개수와 별개로, 스크류 머리보다 넓게 퍼진 둥근 테두리(링)가 보이는 개수를 따로 세세요. 링이 스크류 머리에 가려 일부만 보여도 와셔 1개로 세세요. JSON 배열로만 답하세요. 형식: [{"idx":0,"remaining":2}]`;
     let json = null; let lastErr = "";
     for (const entry of orderedKeys) {
       let resp;
       try {
         resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(entry.key)}`, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ generationConfig:{thinkingConfig:{thinkingBudget:512}}, contents: [{ parts: [{ text: prompt }, ...imgParts] }] }),
+          body: JSON.stringify({ generationConfig:{temperature:0,thinkingConfig:{thinkingBudget:512}}, contents: [{ parts: [{ text: prompt }, ...imgParts] }] }),
         });
       } catch (e) { lastErr = e.message; continue; }
       json = await resp.json().catch(() => null);
@@ -2046,7 +2046,7 @@ $("rentalForm").addEventListener("submit", async (e) => {
   let memo = $("rentalMemo").value.trim();
   const out_worker = $("rentalOutWorker").value.trim();
   try {
-    const photoUrls = await uploadRentalPhotos($("rentalPhoto").files, "out");
+    const photoUrls = await uploadRentalPhotos([...$("rentalPhoto").files,...$("rentalPhotoCam").files], "out");
     if (photoUrls.length) memo = `${memo} ${photoUrls.map((u) => `[OUT_PHOTO:${u}]`).join(" ")}`.trim();
   } catch (err) {
     $("rentalError").textContent = err.message;
@@ -2307,7 +2307,7 @@ $("removeTxForm").addEventListener("submit", async (e) => {
   let note = $("removeTxNote").value.trim();
   let removePhotoUrls = [];
   try {
-    removePhotoUrls = await uploadRentalPhotos($("removeTxPhoto").files, tx_type === "OUT" ? "out" : "in");
+    removePhotoUrls = await uploadRentalPhotos([...$("removeTxPhoto").files,...$("removeTxPhotoCam").files], tx_type === "OUT" ? "out" : "in");
     if (removePhotoUrls.length) note = `${note} ${removePhotoUrls.map((u) => `[${tx_type}_PHOTO:${u}]`).join(" ")}`.trim();
   } catch (err) {
     $("removeTxError").textContent = err.message;
@@ -2913,3 +2913,5 @@ document.addEventListener("click", (e) => { if (!e.target.closest(".more-wrap"))
 window.showLastInfo=function(name,partner,date){$("removeCompTitle").textContent=name;$("removeCompBody").innerHTML=`<div style="font-size:16px;line-height:2">최근 거래처: <b>${partner}</b><br>최근 반납일: <b>${date}</b></div>`;openModal("removeCompModal");};
 
 window.showUsageInfo=function(name,partner,usage){$("removeCompTitle").textContent=name+" 사용량";$("removeCompBody").innerHTML=`<div style="font-size:15px;line-height:1.8">거래처: <b>${partner}</b><br>${usage.split(",").map(x=>x.trim()).join("<br>")}</div>`;openModal("removeCompModal");};
+
+["rentalPhoto","returnPhoto","removeTxPhoto"].forEach(id=>{[id,id+"Cam"].forEach(x=>{const el=$(x);if(el)el.addEventListener("change",()=>{const n=$(id).files.length+$(id+"Cam").files.length;$(id+"Count").textContent=n?`선택된 사진 ${n}장`:"";});});});
