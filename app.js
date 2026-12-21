@@ -448,7 +448,7 @@ async function loadData() {
     sb.from("remove_sets").select("*").order("sort_order").order("name"),
     sb.from("remove_set_logs").select("*").order("tx_date", { ascending: false }).order("created_at", { ascending: false }),
     state.partners.length ? Promise.resolve(state.partners) : fetchAllRows("partners", "name"),
-    state.mesItems.length ? Promise.resolve(state.mesItems) : fetchAllRows("mes_items", "code"),
+    Promise.resolve(state.mesItems),
   ]);
 
   if (setsRes.error) console.error(setsRes.error);
@@ -465,6 +465,7 @@ async function loadData() {
 
   $("loadingBar").classList.add("hidden");
   render();
+  if(!state.mesItems.length) fetchAllRows("mes_items","code").then(d=>state.mesItems=d||[]);
 }
 
 function getComputedViews() {
