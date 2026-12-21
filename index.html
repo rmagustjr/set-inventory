@@ -7,7 +7,7 @@
   <title>올소테크 세트 관리 시스템</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://ixlborrpajsbkrqbwypr.supabase.co" crossorigin />
-  <link rel="stylesheet" href="style.css?v=20261221h" />
+  <link rel="stylesheet" href="style.css?v=20261221i" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -330,6 +330,7 @@
               <span>반납자 (작업자)</span>
               <input id="returnInWorker" type="text" placeholder="반납자 이름" />
             </label>
+            <label class="field" style="margin-top: 10px;"><span>요청자</span><input id="returnRequester" type="text" list="requesterList" placeholder="영업본부 이름" /></label>
             <label class="field" style="margin-top: 10px;">
               <span>비고</span>
               <input id="returnMemo" type="text" placeholder="반납 시 특이사항 (선택 입력)" />
@@ -607,6 +608,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261221h"></script>
+  <script src="app.js?v=20261221i"></script>
 </body>
 </html>

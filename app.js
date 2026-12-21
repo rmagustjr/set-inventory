@@ -1564,7 +1564,7 @@ window.openReturnModal = function (rentalId) {
     addUsageRow();
   }
 
-  $("returnMemo").value = String(r.memo || "").replace(/\[(OUT|IN)_PHOTO:[^\]]+\]\s?/g, "").trim();
+  $("returnMemo").value = cleanMemo(r.memo)==="-"?"":cleanMemo(r.memo); if($("returnRequester")) $("returnRequester").value=requesterOf(r.memo)==="-"?"":requesterOf(r.memo);
   const outPhotos = photoUrlsFromMemo(r.memo, "OUT_PHOTO");
   $("returnOutPhoto").innerHTML = outPhotos.length ? `<div class="muted-text">출고 사진 ${outPhotos.length}장</div>` + outPhotos.map((u) => `<img src="${u}" style="width:100%;border-radius:8px;margin-top:4px" />`).join("") : "";
   $("returnPhoto").value = "";
@@ -1614,7 +1614,7 @@ $("returnForm").addEventListener("submit", async (e) => {
 
   const id = $("returnRentalId").value;
   const in_date = $("returnInDate").value;
-  const memo = $("returnMemo").value.trim();
+  let memo = $("returnMemo").value.trim(); const rreq=$("returnRequester")?.value.trim(); if(rreq) memo=`[REQ:${rreq}] ${memo}`.trim();
 
   if (!in_date) {
     $("returnError").textContent = "반납일을 선택하세요.";
