@@ -1169,7 +1169,7 @@ document.querySelectorAll(".tab").forEach((t) => {
     } else if (sub === "rented") {
       rows = filterBySearch(remViews.activeOut, ["itemName", "partner_name", "worker_name", "note"]);
       thead.innerHTML = `<tr>
-        <th>품목명</th><th>거래처</th><th>출고일</th><th>경과일</th><th>수량</th>
+        <th>품목명</th><th>거래처</th><th>요청자</th><th>출고일</th><th>경과일</th><th>수량</th>
         ${state.isEditor ? "<th>작업</th>" : ""}
       </tr>`;
       tbody.innerHTML = rows
@@ -1179,7 +1179,7 @@ document.querySelectorAll(".tab").forEach((t) => {
           const accentStyle = pc ? `style="--partner-accent:${pc.border}"` : "";
           return `<tr class="has-partner-accent ${isOver ? "row-overdue" : ""}" ${accentStyle}>
           <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
-          <td>${escapeHtml(l.partner_name || "-")}</td>
+          <td>${escapeHtml(l.partner_name || "-")}</td><td>${escapeHtml(requesterOf(l.note))}</td>
           <td>${escapeHtml(l.tx_date)}</td>
           <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${l.days}일째</span></td>
           <td>${l.qty}개</td>
@@ -1197,7 +1197,7 @@ document.querySelectorAll(".tab").forEach((t) => {
     } else if (sub === "history") {
       rows = filterBySearch(remViews.history, ["itemName", "partner_name", "worker_name", "in_worker", "note"]);
       thead.innerHTML = `<tr>
-        <th>품목명</th><th>거래처</th><th>출고일</th><th>반납일</th><th>수량</th>
+        <th>품목명</th><th>거래처</th><th>요청자</th><th>출고일</th><th>반납일</th><th>수량</th>
         ${state.isEditor ? "<th>작업</th>" : ""}
       </tr>`;
       tbody.innerHTML = rows
@@ -1210,7 +1210,7 @@ document.querySelectorAll(".tab").forEach((t) => {
               : `<span class="badge badge-ok">반납 완료</span>`;
           return `<tr class="has-partner-accent" ${accentStyle}>
           <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
-          <td>${escapeHtml(l.partner_name || "-")}</td>
+          <td>${escapeHtml(l.partner_name || "-")}</td><td>${escapeHtml(requesterOf(l.note))}</td>
           <td>${escapeHtml(l.tx_date)}</td>
           <td>${escapeHtml(l.in_date || "-")}</td>
           <td>${l.qty}개</td>
@@ -2272,7 +2272,7 @@ window.openRemoveTxModal = function (itemId = null, txType = "OUT") {
   $("removeTxPartner").value = "";
   $("removeTxDate").value = todayStr();
   $("removeTxWorker").value = defaultWorkerName();
-  $("removeTxNote").value = "";
+  $("removeTxNote").value = ""; if($("removeTxRequester")) $("removeTxRequester").value="";
   $("removeTxPhoto").value = "";
   $("removeTxError").classList.add("hidden");
   openModal("removeTxModal");
@@ -2291,7 +2291,7 @@ $("removeTxForm").addEventListener("submit", async (e) => {
   const partner_name = $("removeTxPartner").value.trim();
   const tx_date = $("removeTxDate").value;
   const worker_name = $("removeTxWorker").value.trim();
-  let note = $("removeTxNote").value.trim();
+  let note = $("removeTxNote").value.trim(); const mreq=$("removeTxRequester")?.value.trim(); if(mreq) note=`[REQ:${mreq}] ${note}`.trim();
   let removePhotoUrls = [];
   try {
     removePhotoUrls = await uploadRentalPhotos([...$("removeTxPhoto").files,...$("removeTxPhotoCam").files], tx_type === "OUT" ? "out" : "in");
