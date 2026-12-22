@@ -437,7 +437,7 @@ async function refreshAuth() {
     state.selectedSetIds.clear();
   }
 
-  const pi=$("profileImg"); if(pi) const pm=JSON.parse(localStorage.getItem("profilePhotos")||"{}"); const my=state.user?pm[state.user.email]:null; if(my) pi.src=my; pi.style.display=my?"inline-block":"none";
+  const pi=$("profileImg"); const pm=JSON.parse(localStorage.getItem("profilePhotos")||"{}"); const my=state.user?pm[state.user.email]:null; if(pi&&my) pi.src=my; if(pi) pi.style.display=my?"inline-block":"none";
   updateToolbarVisibility();
 }
 
