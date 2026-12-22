@@ -982,7 +982,7 @@ window.openStatPopup = function (type,from,to,q) {
     if (type === "rented") rows.push(...rv.activeOut.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: l.worker_name || "-", 비고: `${l.days}일째` })));
     if (type === "history") rows.push(...rv.history.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: l.worker_name || "-", 비고: `반납 ${l.in_date || l.tx_date || ""}` })));
   }
-  if(q) rows=rows.filter(r=>(r.세트명+r.업체명).includes(q));
+  if(q) rows=rows.filter(r=>(r.세트명+r.업체명).toLowerCase().includes(q.toLowerCase()));
   if(from||to) rows=rows.filter(r=>(!from||r.출고일>=from)&&(!to||r.출고일<=to));
   statPopupRows = rows;
   $("removeCompTitle").textContent = `${statPopupTitle} (${rows.length}건)`;
