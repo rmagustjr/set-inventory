@@ -1857,7 +1857,7 @@ window.aiFillRemaining = async function () {
 // 사진 업로드 (Supabase Storage: rental-photos 버킷)
 async function uploadRentalPhoto(file, prefix) {
   if (!file) return "";
-  const bmp = await createImageBitmap(file).catch(() => null);
+  const bmp = file.type==="image/gif" ? null : await createImageBitmap(file).catch(() => null);
   let blob = file;
   if (bmp) {
     const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
