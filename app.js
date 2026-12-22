@@ -437,7 +437,7 @@ async function refreshAuth() {
     state.selectedSetIds.clear();
   }
 
-  const pi=$("profileImg"); if(pi) pi.style.display=(state.user&&["rmagustjr@gmail.com","alstjq6041@orthotech.co.kr"].includes(state.user.email))?"inline-block":"none";
+  const pi=$("profileImg"); if(pi) const pm=JSON.parse(localStorage.getItem("profilePhotos")||"{}"); const my=state.user?pm[state.user.email]:null; if(my) pi.src=my; pi.style.display=my?"inline-block":"none";
   updateToolbarVisibility();
 }
 
@@ -2630,7 +2630,7 @@ async function loadAdminUsers() {
           ? `<span class="badge badge-ok">생성됨</span>`
           : `<span class="badge badge-readonly">미가입</span>`;
         return `<tr>
-          <td><strong>${escapeHtml(u.name)}</strong></td>
+          <td><strong>${escapeHtml(u.name)}</strong><br><label class="btn btn-sm btn-outline">사진 교체<input type="file" accept="image/*" style="display:none" onchange="adminSetPhoto('${escapeHtml(u.email)}',this)"></label><label style="display:block"><input type="checkbox" ${JSON.parse(localStorage.getItem("profilePhotos")||"{}")[u.email]?"checked":""} onchange="adminTogglePhoto('${escapeHtml(u.email)}',this.checked)"> 사진 보이기</label></td>
           <td>${escapeHtml(u.email)}</td>
           <td>${roleBadge}</td>
           <td>${accountBadge}</td>
@@ -2905,3 +2905,6 @@ window.showLastInfo=function(name,partner,date){$("removeCompTitle").textContent
 window.showUsageInfo=function(name,partner,usage){$("removeCompTitle").textContent=name+" 사용량";$("removeCompBody").innerHTML=`<div style="font-size:15px;line-height:1.8">거래처: <b>${partner}</b><br>${usage.split(",").map(x=>x.trim()).join("<br>")}</div>`;openModal("removeCompModal");};
 
 ["rentalPhoto","returnPhoto","removeTxPhoto"].forEach(id=>{[id,id+"Cam"].forEach(x=>{const el=$(x);if(el)el.addEventListener("change",()=>{const n=$(id).files.length+$(id+"Cam").files.length;$(id+"Count").textContent=n?`선택된 사진 ${n}장`:"";});});});
+
+window.adminSetPhoto=async function(email,input){const f=input.files[0]; if(!f)return; try{const url=await uploadRentalPhoto(f,"profile"); const pm=JSON.parse(localStorage.getItem("profilePhotos")||"{}"); pm[email]=url; localStorage.setItem("profilePhotos",JSON.stringify(pm)); alert("사진이 교체됐어요."); loadAdminUsers(); refreshAuth();}catch(e){alert("사진 교체 실패: "+e.message);}};
+window.adminTogglePhoto=function(email,on){const pm=JSON.parse(localStorage.getItem("profilePhotos")||"{}"); if(on){pm[email]=pm[email]||"profile.jpg";}else{delete pm[email];} localStorage.setItem("profilePhotos",JSON.stringify(pm)); refreshAuth();};
