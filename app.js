@@ -437,7 +437,7 @@ async function refreshAuth() {
     state.selectedSetIds.clear();
   }
 
-  const pi=$("profileImg"); const pm=JSON.parse(localStorage.getItem("profilePhotos")||"{}"); const my=state.user?(pm[state.user.email]||(["rmagustjr@gmail.com","alstjq6041@orthotech.co.kr"].includes(state.user.email)?"profile.jpg":null)):null; if(pi&&my) pi.src=my; if(pi) pi.style.display=my?"inline-block":"none";
+  const pi=$("profileImg"); const myRow2=state.user?state.editors.find(e=>e.email.toLowerCase()===(state.user.email||"").toLowerCase()):null; const myName=myRow2?String(myRow2.name||""):""; const my=myName.includes("[NOPHOTO]")?null:((myName.match(/\[PHOTO:([^\]]+)\]/)||[])[1]||(state.user&&["rmagustjr@gmail.com","alstjq6041@orthotech.co.kr"].includes(state.user.email)?"profile.jpg":null)); if(pi&&my) pi.src=my; if(pi) pi.style.display=my?"inline-block":"none";
   updateToolbarVisibility();
 }
 
@@ -2630,7 +2630,7 @@ async function loadAdminUsers() {
           ? `<span class="badge badge-ok">생성됨</span>`
           : `<span class="badge badge-readonly">미가입</span>`;
         return `<tr>
-          <td><strong>${escapeHtml(u.name)}</strong><br><label class="btn btn-sm btn-outline">사진 교체<input type="file" accept="image/*" style="display:none" onchange="adminSetPhoto('${escapeHtml(u.email)}',this)"></label><label style="display:block"><input type="checkbox" ${JSON.parse(localStorage.getItem("profilePhotos")||"{}")[u.email]?"checked":""} onchange="adminTogglePhoto('${escapeHtml(u.email)}',this.checked)"> 사진 보이기</label></td>
+          <td><strong>${escapeHtml(u.name)}</strong><br><label class="btn btn-sm btn-outline">사진 교체<input type="file" accept="image/*" style="display:none" onchange="adminSetPhoto('${escapeHtml(u.email)}',this)"></label><label style="display:block"><input type="checkbox" ${String(u.name||"").includes("[NOPHOTO]")?"":"checked"} onchange="adminTogglePhoto('${escapeHtml(u.email)}',this.checked)"> 사진 보이기</label></td>
           <td>${escapeHtml(u.email)}</td>
           <td>${roleBadge}</td>
           <td>${accountBadge}</td>
@@ -2906,5 +2906,5 @@ window.showUsageInfo=function(name,partner,usage){$("removeCompTitle").textConte
 
 ["rentalPhoto","returnPhoto","removeTxPhoto"].forEach(id=>{[id,id+"Cam"].forEach(x=>{const el=$(x);if(el)el.addEventListener("change",()=>{const n=$(id).files.length+$(id+"Cam").files.length;$(id+"Count").textContent=n?`선택된 사진 ${n}장`:"";});});});
 
-window.adminSetPhoto=async function(email,input){const f=input.files[0]; if(!f)return; try{const url=await uploadRentalPhoto(f,"profile"); const pm=JSON.parse(localStorage.getItem("profilePhotos")||"{}"); pm[email]=url; localStorage.setItem("profilePhotos",JSON.stringify(pm)); alert("사진이 교체됐어요."); loadAdminUsers(); refreshAuth();}catch(e){alert("사진 교체 실패: "+e.message);}};
-window.adminTogglePhoto=function(email,on){const pm=JSON.parse(localStorage.getItem("profilePhotos")||"{}"); if(on){pm[email]=pm[email]||"profile.jpg";}else{delete pm[email];} localStorage.setItem("profilePhotos",JSON.stringify(pm)); refreshAuth();};
+window.adminSetPhoto=async function(email,input){const f=input.files[0]; if(!f)return; try{const url=await uploadRentalPhoto(f,"profile"); const row=state.editors.find(e=>e.email===email); const base=String(row?row.name:"").replace(/\[PHOTO:[^\]]+\]/g,"").replace("[NOPHOTO]","").trim(); const {error}=await sb.from("editor_whitelist").update({name:base+" [PHOTO:"+url+"]"}).eq("email",email); if(error) throw error; alert("사진이 교체됐어요."); await refreshAuth(); loadAdminUsers();}catch(e){alert("사진 교체 실패: "+e.message);}};
+window.adminTogglePhoto=async function(email,on){try{const row=state.editors.find(e=>e.email===email); let nm=String(row?row.name:"").replace("[NOPHOTO]","").trim(); if(!on) nm=nm+" [NOPHOTO]"; const {error}=await sb.from("editor_whitelist").update({name:nm}).eq("email",email); if(error) throw error; await refreshAuth();}catch(e){alert("변경 실패: "+e.message);}};
