@@ -437,7 +437,7 @@ async function refreshAuth() {
     state.selectedSetIds.clear();
   }
 
-  const pi=$("profileImg"); if(pi) pi.style.display=(state.user&&state.user.email==="rmagustjr@gmail.com")?"inline-block":"none";
+  const pi=$("profileImg"); if(pi) pi.style.display=(!!state.user)?"inline-block":"none";
   updateToolbarVisibility();
 }
 
