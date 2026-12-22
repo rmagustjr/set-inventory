@@ -437,7 +437,7 @@ async function refreshAuth() {
     state.selectedSetIds.clear();
   }
 
-  const pi=$("profileImg"); const pm=JSON.parse(localStorage.getItem("profilePhotos")||"{}"); const my=state.user?pm[state.user.email]:null; if(pi&&my) pi.src=my; if(pi) pi.style.display=my?"inline-block":"none";
+  const pi=$("profileImg"); const pm=JSON.parse(localStorage.getItem("profilePhotos")||"{}"); const my=state.user?(pm[state.user.email]||(["rmagustjr@gmail.com","alstjq6041@orthotech.co.kr"].includes(state.user.email)?"profile.jpg":null)):null; if(pi&&my) pi.src=my; if(pi) pi.style.display=my?"inline-block":"none";
   updateToolbarVisibility();
 }
 
