@@ -1060,3 +1060,8 @@ table.data-table th:nth-child(2),table.data-table td:nth-child(2){display:none!i
 .tab-badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#e2e8f0;color:#334155;vertical-align:middle}
 .tab.active .tab-badge{background:rgba(255,255,255,.28);color:#fff}
 @media (max-width:720px){#setSubTabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat-popup-table th:nth-child(1),.stat-popup-table td:nth-child(1){width:25%}
+.stat-popup-table th:nth-child(2),.stat-popup-table td:nth-child(2){width:20%}
+.stat-popup-table th:nth-child(3),.stat-popup-table td:nth-child(3){width:10%}
+.stat-popup-table th:nth-child(4),.stat-popup-table td:nth-child(4){width:16%}
+.stat-popup-table th:nth-child(6),.stat-popup-table td:nth-child(6){width:18%}
