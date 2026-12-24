@@ -1036,3 +1036,23 @@ table.data-table th:nth-child(2),table.data-table td:nth-child(2){display:none!i
 @media(max-width:640px){table.data-table td:nth-child(2){font-size:10px!important;word-break:keep-all}table.data-table td:nth-child(4){white-space:nowrap!important}}
 .auth-bar{flex-wrap:wrap}
 #roleBadge{order:10;flex-basis:100%}
+
+/* 통계 팝업(대여중 등) 표 잘림 방지: 고정 레이아웃 + 열 너비 지정 */
+#removeCompModal .modal-card{overflow-x:hidden}
+.stat-popup-table{table-layout:fixed;width:100%}
+.stat-popup-table th:nth-child(1),.stat-popup-table td:nth-child(1){width:27%}
+.stat-popup-table th:nth-child(2),.stat-popup-table td:nth-child(2){width:21%}
+.stat-popup-table th:nth-child(3),.stat-popup-table td:nth-child(3){width:11%}
+.stat-popup-table th:nth-child(4),.stat-popup-table td:nth-child(4){width:17%}
+.stat-popup-table th:nth-child(5),.stat-popup-table td:nth-child(5){width:11%}
+.stat-popup-table th:nth-child(6),.stat-popup-table td:nth-child(6){width:13%}
+.stat-popup-table td{word-break:keep-all;overflow-wrap:break-word}
+.stat-popup-table .c-partner{word-break:keep-all}
+.stat-popup-table .badge{white-space:nowrap}
+@media(max-width:640px){
+  .stat-popup-table{font-size:11px!important}
+  .stat-popup-table td,.stat-popup-table th{padding:6px 2px!important}
+  .stat-popup-table td:first-child{font-size:12px}
+  .stat-popup-table .c-date{font-size:10px;letter-spacing:-.5px}
+  .stat-popup-table .badge{padding:2px 5px;font-size:10px}
+}

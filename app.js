@@ -985,11 +985,12 @@ window.openStatPopup = function (type,from,to,q) {
   }
   if(q) rows=rows.filter(r=>(r.세트명+r.업체명).toLowerCase().includes(q.toLowerCase()));
   if(from||to) rows=rows.filter(r=>(!from||r.출고일>=from)&&(!to||r.출고일<=to));
+  if(type!=="available") rows.sort((a,b)=>String(a.출고일||"9999-12-31").localeCompare(String(b.출고일||"9999-12-31"))||a.세트명.localeCompare(b.세트명));
   statPopupRows = rows;
   $("removeCompTitle").textContent = `${statPopupTitle} (${rows.length}건)`;
   $("removeCompBody").innerHTML = `
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">${type === "history" ? `<input type="search" id="histQ" placeholder="세트명·업체명 검색" value="${q||''}" style="flex:1;min-width:130px"><input type="date" id="histFrom" value="${from||''}" style="flex:1;min-width:110px"><span>~</span><input type="date" id="histTo" value="${to||''}" style="flex:1;min-width:110px"><button type="button" class="btn btn-sm btn-outline" onclick="openStatPopup('history',document.getElementById('histFrom').value,document.getElementById('histTo').value,document.getElementById('histQ').value.trim())">조회</button><button type="button" class="btn btn-sm btn-outline" onclick="openOverdueReport()">장기 미반납 업체별</button>` : ""}<button type="button" class="btn btn-sm btn-primary" onclick="downloadStatExcel()">엑셀로 변환</button></div>
-    <table class="stat-table"><thead><tr><th>세트명</th><th>업체명</th><th>요청자</th><th>출고일</th><th>출고자</th><th>경과일</th></tr></thead>
+    <table class="stat-table stat-popup-table"><thead><tr><th>세트명</th><th>업체명</th><th>요청자</th><th>출고일</th><th>출고자</th><th>경과일</th></tr></thead>
     <tbody>${rows.map((r) => `<tr class="${r.세트명.includes("(리무브)") ? "remove-row" : ""}"><td><strong>${escapeHtml(r.세트명)}</strong></td><td class="c-partner">${escapeHtml(r.업체명)}</td><td>${escapeHtml(r.요청자||"-")}</td><td class="c-date">${escapeHtml(r.출고일 || "-")}</td><td>${escapeHtml(r.출고자||"-")}</td><td><span class="badge badge-danger">${escapeHtml(r.비고 || "-")}</span></td></tr>`).join("") || '<tr><td colspan="6">없음</td></tr>'}</tbody></table>`;
   openModal("removeCompModal");
 };
