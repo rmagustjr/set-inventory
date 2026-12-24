@@ -1056,3 +1056,4 @@ table.data-table th:nth-child(2),table.data-table td:nth-child(2){display:none!i
   .stat-popup-table .c-date{font-size:10px;letter-spacing:-.5px}
   .stat-popup-table .badge{padding:2px 5px;font-size:10px}
 }
+.worker-photo-link{color:#1d4ed8;font-weight:700;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
