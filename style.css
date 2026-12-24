@@ -1065,3 +1065,11 @@ table.data-table th:nth-child(2),table.data-table td:nth-child(2){display:none!i
 .stat-popup-table th:nth-child(3),.stat-popup-table td:nth-child(3){width:10%}
 .stat-popup-table th:nth-child(4),.stat-popup-table td:nth-child(4){width:16%}
 .stat-popup-table th:nth-child(6),.stat-popup-table td:nth-child(6){width:18%}
+.subtab[data-stab="available"]{background:#ecfccb;border-color:#a3e635;color:#365314}
+.subtab[data-stab="available"].active{background:#84cc16;border-color:#65a30d;color:#1a2e05}
+.subtab[data-stab="available"] .subtab-badge{background:#d9f99d;color:#365314}
+.subtab[data-stab="available"].active .subtab-badge{background:rgba(255,255,255,.45);color:#1a2e05}
+.subtab[data-stab="rented"]{background:#fee2e2;border-color:#fca5a5;color:#7f1d1d}
+.subtab[data-stab="rented"].active{background:#ef4444;border-color:#dc2626;color:#fff}
+.subtab[data-stab="rented"] .subtab-badge{background:#fecaca;color:#7f1d1d}
+.subtab[data-stab="rented"].active .subtab-badge{background:rgba(255,255,255,.35);color:#fff}
