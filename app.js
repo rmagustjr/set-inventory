@@ -992,6 +992,7 @@ function render() {
 
   $("countAvailable").textContent = `${availableSets.length + remViews.available.length}개`;
   const tca = $("tabCountAvailable"); if (tca) tca.textContent = availableSets.length;
+  const tcr = $("tabCountRented"); if (tcr) tcr.textContent = rentedList.length;
   $("countRented").textContent = `${rentedList.length + remViews.activeOut.length}개`;
   $("countOverdue").textContent = `${overdueList.length}개`;
   $("countHistory").textContent = `${pastRentals.length + remViews.history.length}건`;
