@@ -123,11 +123,22 @@ function workerPhotoUrl(name) {
   const m2 = row ? String(row.name || "").match(/\[PHOTO:([^\]]+)\]/) : null;
   return m2 ? m2[1] : "";
 }
-function workerCell(name) {
+window._outPhotoRegistry = [];
+window.showOutPhotos = function (idx) {
+  const entry = window._outPhotoRegistry[idx];
+  if (!entry) return;
+  $("removeCompTitle").textContent = entry.title || "출고 사진";
+  $("removeCompBody").innerHTML = `<div class="muted-text">출고 사진 ${entry.urls.length}장</div>` +
+    entry.urls.map((u) => `<img src="${escapeHtml(u)}" style="width:100%;border-radius:8px;margin:4px 0 12px" />`).join("") +
+    (entry.backType ? `<button type="button" class="btn btn-outline" style="width:100%" onclick="openStatPopup('${entry.backType}')">목록으로</button>` : "");
+  openModal("removeCompModal");
+};
+function workerCell(name, outPhotoUrls, backType) {
   const clean = cleanWorkerName(name) || "-";
-  const url = workerPhotoUrl(name);
-  if (!url || clean === "-") return escapeHtml(clean);
-  return `<a class="worker-photo-link" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="사진 보기">${escapeHtml(clean)}</a>`;
+  const urls = (outPhotoUrls || []).filter(Boolean);
+  if (!urls.length || clean === "-") return escapeHtml(clean);
+  const idx = window._outPhotoRegistry.push({ urls, title: `출고 사진 · ${clean}`, backType: backType || "" }) - 1;
+  return `<a class="worker-photo-link" href="#" onclick="showOutPhotos(${idx});return false;" title="출고 사진 보기">${escapeHtml(clean)}</a>`;
 }
 function defaultWorkerName() {
   if (state.editorName) return cleanWorkerName(state.editorName);
@@ -997,10 +1008,10 @@ window.openStatPopup = function (type,from,to,q) {
   } else {
     const list = type === "rented" ? v.rentedList : type === "overdue" ? v.overdueList : v.pastRentals;
     statPopupTitle = type === "rented" ? "대여중인 세트" : type === "overdue" ? "대여 7일 이상" : "이전 대여 이력";
-    rows = list.map((r) => ({ 세트명: r.setName, 업체명: r.partner_name || "-", 요청자: requesterOf(r.memo), 출고일: r.out_date || "", 출고자: cleanWorkerName(r.out_worker) || "-", 출고자Raw: r.out_worker || "", 비고: type === "history" ? `반납 ${r.in_date || ""}` : `${r.days}일째` }));
+    rows = list.map((r) => ({ 세트명: r.setName, 업체명: r.partner_name || "-", 요청자: requesterOf(r.memo), 출고일: r.out_date || "", 출고자: cleanWorkerName(r.out_worker) || "-", 출고자Raw: r.out_worker || "", 출고사진: photoUrlsFromMemo(r.memo, "OUT_PHOTO"), 비고: type === "history" ? `반납 ${r.in_date || ""}` : `${r.days}일째` }));
     const rv = getRemoveViews();
-    if (type === "rented") rows.push(...rv.activeOut.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: cleanWorkerName(l.worker_name) || "-", 출고자Raw: l.worker_name || "", 비고: `${l.days}일째` })));
-    if (type === "history") rows.push(...rv.history.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: cleanWorkerName(l.worker_name) || "-", 출고자Raw: l.worker_name || "", 비고: `반납 ${l.in_date || l.tx_date || ""}` })));
+    if (type === "rented") rows.push(...rv.activeOut.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: cleanWorkerName(l.worker_name) || "-", 출고자Raw: l.worker_name || "", 출고사진: photoUrlsFromMemo(l.note, "OUT_PHOTO"), 비고: `${l.days}일째` })));
+    if (type === "history") rows.push(...rv.history.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: cleanWorkerName(l.worker_name) || "-", 출고자Raw: l.worker_name || "", 출고사진: photoUrlsFromMemo(l.note, "OUT_PHOTO"), 비고: `반납 ${l.in_date || l.tx_date || ""}` })));
   }
   if(q) rows=rows.filter(r=>(r.세트명+r.업체명).toLowerCase().includes(q.toLowerCase()));
   if(from||to) rows=rows.filter(r=>(!from||r.출고일>=from)&&(!to||r.출고일<=to));
@@ -1010,12 +1021,12 @@ window.openStatPopup = function (type,from,to,q) {
   $("removeCompBody").innerHTML = `
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">${type === "history" ? `<input type="search" id="histQ" placeholder="세트명·업체명 검색" value="${q||''}" style="flex:1;min-width:130px"><input type="date" id="histFrom" value="${from||''}" style="flex:1;min-width:110px"><span>~</span><input type="date" id="histTo" value="${to||''}" style="flex:1;min-width:110px"><button type="button" class="btn btn-sm btn-outline" onclick="openStatPopup('history',document.getElementById('histFrom').value,document.getElementById('histTo').value,document.getElementById('histQ').value.trim())">조회</button><button type="button" class="btn btn-sm btn-outline" onclick="openOverdueReport()">장기 미반납 업체별</button>` : ""}<button type="button" class="btn btn-sm btn-primary" onclick="downloadStatExcel()">엑셀로 변환</button></div>
     <table class="stat-table stat-popup-table"><thead><tr><th>세트명</th><th>업체명</th><th>요청자</th><th>출고일</th><th>출고자</th><th>경과일</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr class="${r.세트명.includes("(리무브)") ? "remove-row" : ""}"><td><strong>${escapeHtml(r.세트명)}</strong></td><td class="c-partner">${escapeHtml(r.업체명)}</td><td>${escapeHtml(r.요청자||"-")}</td><td class="c-date">${escapeHtml(r.출고일 || "-")}</td><td>${workerCell(r.출고자Raw||r.출고자)}</td><td><span class="badge badge-danger">${escapeHtml(r.비고 || "-")}</span></td></tr>`).join("") || '<tr><td colspan="6">없음</td></tr>'}</tbody></table>`;
+    <tbody>${rows.map((r) => `<tr class="${r.세트명.includes("(리무브)") ? "remove-row" : ""}"><td><strong>${escapeHtml(r.세트명)}</strong></td><td class="c-partner">${escapeHtml(r.업체명)}</td><td>${escapeHtml(r.요청자||"-")}</td><td class="c-date">${escapeHtml(r.출고일 || "-")}</td><td>${workerCell(r.출고자Raw||r.출고자, r.출고사진, type)}</td><td><span class="badge badge-danger">${escapeHtml(r.비고 || "-")}</span></td></tr>`).join("") || '<tr><td colspan="6">없음</td></tr>'}</tbody></table>`;
   openModal("removeCompModal");
 };
 window.downloadStatExcel = function () {
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(statPopupRows.map(({출고자Raw, ...rest}) => rest)), statPopupTitle.slice(0, 31));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(statPopupRows.map(({출고자Raw, 출고사진, ...rest}) => rest)), statPopupTitle.slice(0, 31));
   XLSX.writeFile(wb, `${statPopupTitle}_${todayStr()}.xlsx`);
 };
 
@@ -1023,22 +1034,22 @@ let overdueReportRows = [];
 window.openOverdueReport = function (from,to) {
   const items = state.rentals.map((r) => {
     const days = Math.max(0, diffDays(r.out_date, r.in_date || todayStr()));
-    return { inworker: cleanWorkerName(r.in_worker)||"-", inworkerRaw: r.in_worker||"", worker: cleanWorkerName(r.out_worker)||"-", workerRaw: r.out_worker||"", req: requesterOf(r.memo), partner: r.partner_name || "-", setName: state.sets.find((x) => x.id === r.set_id)?.name || "-", out: r.out_date || "-", inn: r.in_date || "미반납", days };
+    return { inworker: cleanWorkerName(r.in_worker)||"-", inworkerRaw: r.in_worker||"", worker: cleanWorkerName(r.out_worker)||"-", workerRaw: r.out_worker||"", outPhotos: photoUrlsFromMemo(r.memo, "OUT_PHOTO"), req: requesterOf(r.memo), partner: r.partner_name || "-", setName: state.sets.find((x) => x.id === r.set_id)?.name || "-", out: r.out_date || "-", inn: r.in_date || "미반납", days };
   }).filter((x) => x.days >= 7 && (!from || x.out >= from) && (!to || x.out <= to));
   const counts = {};
   items.forEach((x) => counts[x.partner] = (counts[x.partner] || 0) + 1);
   items.sort((a, b) => counts[b.partner] - counts[a.partner] || a.partner.localeCompare(b.partner) || b.days - a.days);
-  overdueReportRows = items.map((x) => ({ 업체명: x.partner, 총횟수: counts[x.partner], 세트명: x.setName, 요청자: x.req, 출고자: x.worker, 출고자Raw: x.workerRaw, 출고일: x.out, 반납일: x.inn, 입고자: x.inworker, 입고자Raw: x.inworkerRaw, 경과일: x.days }));
+  overdueReportRows = items.map((x) => ({ 업체명: x.partner, 총횟수: counts[x.partner], 세트명: x.setName, 요청자: x.req, 출고자: x.worker, 출고자Raw: x.workerRaw, 출고사진: x.outPhotos || [], 출고일: x.out, 반납일: x.inn, 입고자: x.inworker, 입고자Raw: x.inworkerRaw, 경과일: x.days }));
   $("removeCompTitle").textContent = "7일 이상 장기 미반납 업체별";
   $("removeCompBody").innerHTML = `
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><input type="date" id="overFrom" value="${from||''}" style="flex:1;min-width:120px"><span>~</span><input type="date" id="overTo" value="${to||''}" style="flex:1;min-width:120px"><button type="button" class="btn btn-sm btn-outline" onclick="openOverdueReport(document.getElementById('overFrom').value,document.getElementById('overTo').value)">조회</button><button type="button" class="btn btn-sm btn-primary" onclick="downloadOverdueExcel()">엑셀로 변환</button></div>
     <table class="stat-table"><thead><tr><th>업체명</th><th>총횟수</th><th>세트명</th><th>요청자</th><th>출고일</th><th>출고자</th><th>반납일</th><th>입고자</th><th>경과일</th></tr></thead>
-    <tbody>${overdueReportRows.map((r) => `<tr><td style="color:#2563eb;font-weight:800">${escapeHtml(r.업체명)}</td><td><span class="badge badge-danger">${r.총횟수}회</span></td><td><strong>${escapeHtml(r.세트명)}</strong></td><td>${escapeHtml(r.요청자)}</td><td class="c-date">${escapeHtml(String(r.출고일).slice(5))}</td><td>${workerCell(r.출고자Raw||r.출고자)}</td><td>${escapeHtml(r.반납일==="미반납"?"미반납":String(r.반납일).slice(5))}</td><td>${workerCell(r.입고자Raw||r.입고자)}</td><td><span class="badge badge-danger">${r.경과일}일</span></td></tr>`).join("") || '<tr><td colspan="9">없음</td></tr>'}</tbody></table>`;
+    <tbody>${overdueReportRows.map((r) => `<tr><td style="color:#2563eb;font-weight:800">${escapeHtml(r.업체명)}</td><td><span class="badge badge-danger">${r.총횟수}회</span></td><td><strong>${escapeHtml(r.세트명)}</strong></td><td>${escapeHtml(r.요청자)}</td><td class="c-date">${escapeHtml(String(r.출고일).slice(5))}</td><td>${workerCell(r.출고자Raw||r.출고자, r.출고사진)}</td><td>${escapeHtml(r.반납일==="미반납"?"미반납":String(r.반납일).slice(5))}</td><td>${workerCell(r.입고자Raw||r.입고자)}</td><td><span class="badge badge-danger">${r.경과일}일</span></td></tr>`).join("") || '<tr><td colspan="9">없음</td></tr>'}</tbody></table>`;
   openModal("removeCompModal");
 };
 window.downloadOverdueExcel = function () {
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(overdueReportRows.map(({출고자Raw, 입고자Raw, ...rest}) => rest)), "장기미반납업체별");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(overdueReportRows.map(({출고자Raw, 입고자Raw, 출고사진, ...rest}) => rest)), "장기미반납업체별");
   XLSX.writeFile(wb, `장기미반납업체별_${todayStr()}.xlsx`);
 };
 document.querySelectorAll(".stat-card").forEach((card) => {
@@ -1137,7 +1148,7 @@ document.querySelectorAll(".tab").forEach((t) => {
         return `<tr class="has-partner-accent ${isOver ? "row-overdue" : ""}" ${accentStyle}>
           <td><strong>${escapeHtml(r.setName)}</strong></td>
           <td>${escapeHtml(r.partner_name || "-")}</td><td>${escapeHtml(requesterOf(r.memo))}</td>
-          <td>${escapeHtml(formatOutDate(r))}</td><td>${workerCell(r.out_worker)}</td>
+          <td>${escapeHtml(formatOutDate(r))}</td><td>${workerCell(r.out_worker, photoUrlsFromMemo(r.memo, "OUT_PHOTO"))}</td>
           <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${r.days}일째</span>${photoBtn(r)}</td>
           ${
             state.isEditor
@@ -1165,7 +1176,7 @@ document.querySelectorAll(".tab").forEach((t) => {
         return `<tr class="has-partner-accent" ${accentStyle}>
         <td><strong>${escapeHtml(r.setName)}</strong></td>
         <td>${escapeHtml(r.partner_name || "-")}</td><td>${escapeHtml(requesterOf(r.memo))}</td>
-        <td>${escapeHtml(formatOutDate(r))}</td><td>${workerCell(r.out_worker)}</td>
+        <td>${escapeHtml(formatOutDate(r))}</td><td>${workerCell(r.out_worker, photoUrlsFromMemo(r.memo, "OUT_PHOTO"))}</td>
         <td>${escapeHtml(String(r.in_date||"").slice(5))}</td><td>${workerCell(r.in_worker)}</td>
         <td><button class="btn btn-sm btn-outline" onclick="showUsageInfo('${escapeHtml(r.setName)}','${escapeHtml(r.partner_name || '-')}','${escapeHtml(r.usageText || '-')}')">사용량</button>${photoBtn(r)}</td>
         ${
@@ -1203,7 +1214,7 @@ document.querySelectorAll(".tab").forEach((t) => {
           return `<tr class="has-partner-accent ${isOver ? "row-overdue" : ""}" ${accentStyle}>
           <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
           <td>${escapeHtml(l.partner_name || "-")}</td><td>${escapeHtml(requesterOf(l.note))}</td>
-          <td>${escapeHtml(String(l.tx_date||"").slice(5))}</td><td>${workerCell(l.worker_name)}</td>
+          <td>${escapeHtml(String(l.tx_date||"").slice(5))}</td><td>${workerCell(l.worker_name, photoUrlsFromMemo(l.note, "OUT_PHOTO"))}</td>
           <td><span class="badge ${isOver ? "badge-danger" : "badge-ok"}">${l.days}일째</span></td>
           <td>${l.qty}개</td>
           ${
@@ -1234,7 +1245,7 @@ document.querySelectorAll(".tab").forEach((t) => {
           return `<tr class="has-partner-accent" ${accentStyle}>
           <td><button type="button" class="item-name-link" onclick="openRemoveComposition('${l.remove_set_id}')">${escapeHtml(l.itemName)}</button></td>
           <td>${escapeHtml(l.partner_name || "-")}</td><td>${escapeHtml(requesterOf(l.note))}</td>
-          <td>${escapeHtml(String(l.tx_date||"").slice(5))}</td><td>${workerCell(l.worker_name)}</td>
+          <td>${escapeHtml(String(l.tx_date||"").slice(5))}</td><td>${workerCell(l.worker_name, photoUrlsFromMemo(l.note, "OUT_PHOTO"))}</td>
           <td>${escapeHtml(String(l.in_date||"-").slice(5))}</td><td>${workerCell(l.in_worker)}</td>
           <td>${l.qty}개</td>
           ${
