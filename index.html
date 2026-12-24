@@ -10,7 +10,7 @@
   <title>올소테크 세트 관리 시스템</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://ixlborrpajsbkrqbwypr.supabase.co" crossorigin />
-  <link rel="stylesheet" href="style.css?v=20261224f" />
+  <link rel="stylesheet" href="style.css?v=20261224i" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -35,27 +35,26 @@
   <main class="container">
     <section class="stats-grid">
       <button class="stat-card stat-green" data-tab="available" type="button">
-        <span class="stat-label">대여가능 세트</span>
+        <span class="stat-label">전체 대여가능 세트</span>
         <strong id="countAvailable" class="stat-value">-</strong>
       </button>
       <button class="stat-card stat-blue" data-tab="rented" type="button">
-        <span class="stat-label">대여중인 세트</span>
+        <span class="stat-label">전체 대여중인 세트</span>
         <strong id="countRented" class="stat-value">-</strong>
       </button>
       <button class="stat-card stat-red" data-tab="overdue" type="button">
-        <span class="stat-label">대여 7일 이상</span>
+        <span class="stat-label">전체 대여 7일 이상</span>
         <strong id="countOverdue" class="stat-value">-</strong>
       </button>
       <button class="stat-card stat-gray" data-tab="history" type="button">
-        <span class="stat-label">이전 대여 이력</span>
+        <span class="stat-label">전체 이전 대여 이력</span>
         <strong id="countHistory" class="stat-value">-</strong>
       </button>
     </section>
 
     <section class="toolbar">
       <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="available" type="button">대여가능 세트 <span class="tab-badge" id="tabCountAvailable">0</span></button>
-        <button class="tab" data-tab="rented" type="button">대여중인 세트 <span class="tab-badge" id="tabCountRented">0</span></button>
+        <button class="tab active" data-tab="set" type="button">대여세트</button>
         <button class="tab" data-tab="remove" type="button">리무브세트</button>
         <button class="tab" data-tab="history" type="button">이전 대여 이력</button>
         <button class="tab" data-tab="overdue" type="button">7일 이상 세트</button>
@@ -86,6 +85,11 @@
         <button id="btnBulkOut" class="btn btn-sm btn-primary" type="button">선택 세트 일괄 출고</button>
         <button id="btnBulkClear" class="btn btn-sm btn-outline" type="button">선택 해제</button>
       </div>
+    </section>
+
+    <section id="setSubTabs" class="subtabs" role="tablist" aria-label="대여세트 보기">
+      <button class="subtab active" data-stab="available" type="button">대여가능 세트 <span class="subtab-badge" id="tabCountAvailable">0</span></button>
+      <button class="subtab" data-stab="rented" type="button">대여중인 세트 <span class="subtab-badge" id="tabCountRented">0</span></button>
     </section>
 
     <section id="removeSubTabs" class="subtabs hidden" role="tablist" aria-label="리무브세트 보기">
@@ -611,6 +615,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261224f"></script>
+  <script src="app.js?v=20261224i"></script>
 </body>
 </html>

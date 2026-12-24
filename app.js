@@ -1005,11 +1005,11 @@ window.openStatPopup = function (type,from,to,q) {
   const v = getComputedViews();
   let rows = [];
   if (type === "available") {
-    statPopupTitle = "대여가능 세트";
+    statPopupTitle = "전체 대여가능 세트";
     rows = [...v.availableSets.map((s) => ({ 세트명: s.name, 업체명: s.lastPartner || "-", 출고일: "", 출고자: "", 비고: s.lastInDate && s.lastInDate !== "-" ? `최근 반납 ${s.lastInDate}` : "" })), ...getRemoveViews().available.map((x) => ({ 세트명: `${x.name} (리무브)`, 업체명: "-", 출고일: "", 출고자: "", 비고: `재고 ${x.base_stock}개` }))];
   } else {
     const list = type === "rented" ? v.rentedList : type === "overdue" ? v.overdueList : v.pastRentals;
-    statPopupTitle = type === "rented" ? "대여중인 세트" : type === "overdue" ? "대여 7일 이상" : "이전 대여 이력";
+    statPopupTitle = type === "rented" ? "전체 대여중인 세트" : type === "overdue" ? "전체 대여 7일 이상" : "전체 이전 대여 이력";
     rows = list.map((r) => ({ 세트명: r.setName, 업체명: r.partner_name || "-", 요청자: requesterOf(r.memo), 출고일: r.out_date || "", 출고자: cleanWorkerName(r.out_worker) || "-", 출고자Raw: r.out_worker || "", 출고사진: photoUrlsFromMemo(r.memo, "OUT_PHOTO"), 비고: type === "history" ? `반납 ${r.in_date || ""}` : `${r.days}일째` }));
     const rv = getRemoveViews();
     if (type === "rented") rows.push(...rv.activeOut.map((l) => ({ 세트명: `${l.itemName} (리무브)`, 업체명: l.partner_name || "-", 출고일: l.tx_date || "", 출고자: cleanWorkerName(l.worker_name) || "-", 출고자Raw: l.worker_name || "", 출고사진: photoUrlsFromMemo(l.note, "OUT_PHOTO"), 비고: `${l.days}일째` })));
@@ -1059,7 +1059,12 @@ document.querySelectorAll(".stat-card").forEach((card) => {
 });
 
 document.querySelectorAll(".tab").forEach((t) => {
-    t.classList.toggle("active", t.dataset.tab === state.tab);
+    t.classList.toggle("active", t.dataset.tab === state.tab || (t.dataset.tab === "set" && ["available", "rented"].includes(state.tab)));
+  });
+  const isSetTab = ["available", "rented"].includes(state.tab);
+  $("setSubTabs")?.classList.toggle("hidden", !isSetTab);
+  document.querySelectorAll("[data-stab]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.stab === state.tab);
   });
 
   const isRemoveTab = state.tab === "remove";
@@ -1387,7 +1392,14 @@ document.querySelectorAll(".modal-backdrop").forEach((bd) => {
 
 document.querySelectorAll(".tab").forEach((btn) => {
   btn.addEventListener("click", () => {
-    state.tab = btn.dataset.tab;
+    state.tab = btn.dataset.tab === "set" ? (state.lastSetSubtab || "available") : btn.dataset.tab;
+    render();
+  });
+});
+document.querySelectorAll("[data-stab]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    state.tab = btn.dataset.stab;
+    state.lastSetSubtab = btn.dataset.stab;
     render();
   });
 });
@@ -2595,7 +2607,7 @@ $("removeReturnForm").addEventListener("submit", async (e) => {
 });
 
 // Remove-set sub tab switching
-document.querySelectorAll(".subtab").forEach((btn) => {
+document.querySelectorAll("[data-rtab]").forEach((btn) => {
   btn.addEventListener("click", () => {
     state.removeSubtab = btn.dataset.rtab;
     render();
